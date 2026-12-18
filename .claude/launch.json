@@ -1,0 +1,105 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "medmind-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "medmind-api",
+      "runtimeExecutable": "backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "backend/manage.py",
+        "runserver",
+        "127.0.0.1:8000",
+        "--noreload"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "medmind-django-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:django"
+      ],
+      "port": 3001
+    },
+    {
+      "name": "personal-ai",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'D:\\internship in india\\voice ai'; & '.\\venv\\Scripts\\python.exe' -m streamlit run main.py --server.port 8502 --server.headless true"
+      ],
+      "port": 8502
+    },
+    {
+      "name": "personal-ai-api",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'D:\\internship in india\\voice ai'; $env:FRONTEND_ORIGINS='http://localhost:3010,http://127.0.0.1:3010'; & '.\\venv\\Scripts\\python.exe' -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8010"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "personal-ai-api-testdb",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'D:\\internship in india\\voice ai'; $env:FRONTEND_ORIGINS='http://localhost:3010,http://127.0.0.1:3010'; $env:DATA_DIR='C:\\Users\\zyad\\AppData\\Local\\Temp\\claude\\s\\615183462211\\scratchpad\\uitest-data'; $env:APP_ENCRYPTION_KEY=(Get-Content (Join-Path $env:DATA_DIR 'TEST_FERNET_KEY.txt')).Trim(); $env:ALLOW_PRIVATE_WEBHOOKS='1'; & '.\\venv\\Scripts\\python.exe' -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8010"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "personal-ai-web",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'D:\\internship in india\\voice ai\\frontend'; $env:NEXT_PUBLIC_API_URL='http://127.0.0.1:8010'; npx next dev --port 3010"
+      ],
+      "port": 3010
+    },
+    {
+      "name": "widget-demo-site",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "& 'D:\\internship in india\\voice ai\\venv\\Scripts\\python.exe' -m http.server 5500 --bind 127.0.0.1 --directory 'C:\\Users\\zyad\\AppData\\Local\\Temp\\claude\\s\\615183462211\\scratchpad\\widget-site'"
+      ],
+      "port": 5500,
+      "url": "http://localhost:5500"
+    },
+    {
+      "name": "lingo-api",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'D:/internship in india/learning app _ cw/backend'; $env:BACKEND_PORT='8020'; uv run backend"
+      ],
+      "port": 8020
+    },
+    {
+      "name": "lingo-web",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'D:/internship in india/learning app _ cw/frontend'; $env:BACKEND_URL='http://127.0.0.1:8020'; npx next dev --port 3020"
+      ],
+      "port": 3020
+    }
+  ]
+}

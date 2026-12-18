@@ -1,0 +1,5 @@
+-r requirements.txt
+# PostgreSQL driver (production / DATABASE_URL)
+psycopg[binary]==3.3.10
+# Production WSGI server (approved for Prompt 04; used inside the Docker image)
+gunicorn==27.0.1

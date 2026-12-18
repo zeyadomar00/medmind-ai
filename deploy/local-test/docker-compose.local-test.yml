@@ -1,0 +1,17 @@
+# Local, production-like test of the stack — NOT exposed: binds to 127.0.0.1 only.
+#   docker compose -p medmind-localtest -f docker-compose.prod.yml -f deploy/local-test/docker-compose.local-test.yml \
+#     --env-file deploy/local-test/localtest.env up -d --build
+# Generated test secrets live in deploy/local-test/secrets (git-ignored).
+services:
+  proxy:
+    ports: !override ["127.0.0.1:8443:443"]
+  migrate:
+    env_file: !override [deploy/local-test/localtest.env]
+  backend:
+    env_file: !override [deploy/local-test/localtest.env]
+  worker:
+    env_file: !override [deploy/local-test/localtest.env]
+secrets:
+  db_password: { file: ./deploy/local-test/secrets/db_password }
+  database_url: { file: ./deploy/local-test/secrets/database_url }
+  django_secret_key: { file: ./deploy/local-test/secrets/django_secret_key }

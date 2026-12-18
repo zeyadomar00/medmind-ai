@@ -1,0 +1,89 @@
+# ─────────────────────────────────────────────────────────────
+# MedMind AI — what must never be committed
+# ─────────────────────────────────────────────────────────────
+
+# ── Secrets & environment ────────────────────────────────────
+# Every env file is private. Only the *.example templates are shared.
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+service-account*.json
+
+# Deployment secrets and filled-in environment files
+deploy/secrets/
+deploy/env/*.env
+!deploy/env/*.env.example
+backups/
+deploy/.releases/
+deploy/local-test/secrets/
+deploy/local-test/*.env
+
+# Claude Code: local-only settings (may hold personal permissions/tokens)
+.claude/settings.local.json
+
+# ── Dependencies ─────────────────────────────────────────────
+node_modules/
+backend/.venv/
+.venv/
+venv/
+
+# ── Next.js / TypeScript build output ───────────────────────
+.next/
+.next-django/
+.next-build/
+.next-*/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# ── Local databases (contain staff logins & clinic data) ────
+*.sqlite3
+*.sqlite3-journal
+*.db
+backend/media/
+backend/staticfiles/
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── Archives & generated artefacts ───────────────────────────
+# Build/backup archives in the project root (hundreds of MB) and exported bundles
+*.zip
+*.tar
+*.tar.gz
+*.7z
+# Generated UI screenshots (re-create with the capture script)
+screenshots/
+
+# ── Logs & OS / editor noise ─────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+
+# ── Unreviewed local files ───────────────────────────────────
+# Image dropped in the root during design work — review before sharing
+image-*.jpg

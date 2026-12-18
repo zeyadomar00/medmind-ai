@@ -1,0 +1,4 @@
+# Optional: real language model for the AI features (MEDMIND_AI_PROVIDER=claude).
+# Not installed by default — needs approval (new dependency) and an Anthropic API account.
+-r requirements.txt
+anthropic

@@ -1,0 +1,50 @@
+# MedMind AI — reverse proxy with automatic HTTPS (Let's Encrypt) for MEDMIND_DOMAIN.
+# For a local test, MEDMIND_DOMAIN=localhost uses Caddy's own internal certificate.
+{
+	# Let's Encrypt account e-mail is optional; set it in the global block if you want expiry notices
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$MEDMIND_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+		-X-Powered-By
+	}
+
+	# Uploads and webhook bodies are small; patient documents are capped by the app as well
+	request_body {
+		max_size 25MB
+	}
+
+	# Django: API (incl. webhooks + health) and the admin site
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle /admin/* {
+		reverse_proxy backend:8000
+	}
+	# Django admin assets
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+		header Cache-Control "public, max-age=604800"
+	}
+	# Everything else: the Next.js web app
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

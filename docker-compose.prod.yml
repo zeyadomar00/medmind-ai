@@ -1,0 +1,166 @@
+# MedMind AI — production stack on one server (see docs/production/16_DEPLOYMENT_GUIDE.md).
+#
+#   cp deploy/env/production.env.example deploy/env/production.env   # fill in, never commit
+#   deploy/secrets/{db_password,database_url,django_secret_key}       # one value per file, never commit
+#   docker compose -f docker-compose.prod.yml --env-file deploy/env/production.env up -d --build
+#
+# Only the reverse proxy is reachable from outside (80/443). PostgreSQL, the API and the worker
+# sit on an internal network with no published ports.
+name: ${COMPOSE_PROJECT_NAME:-medmind}
+
+x-app: &app
+  image: medmind-backend:${MEDMIND_RELEASE:-local}
+  build: { context: ./backend }
+  env_file: [deploy/env/production.env]
+  environment: &app-env
+    DATABASE_URL_FILE: /run/secrets/database_url
+    DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
+    DJANGO_DEBUG: "0"
+    DJANGO_BEHIND_HTTPS_PROXY: "1"
+    DJANGO_CACHE_BACKEND: django.core.cache.backends.db.DatabaseCache
+    DJANGO_CACHE_LOCATION: medmind_cache
+    MEDMIND_ALLOW_DEMO_DATA: "0"
+    MEDMIND_BACKUP_DIR: /backups
+    MEDMIND_RELEASE: ${MEDMIND_RELEASE:-local}
+  secrets: [database_url, django_secret_key]
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      MEDMIND_DOMAIN: ${MEDMIND_DOMAIN:?set MEDMIND_DOMAIN}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    networks: [edge]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    image: medmind-frontend:${MEDMIND_RELEASE:-local}
+    build:
+      context: .
+      args: { MEDMIND_RELEASE: "${MEDMIND_RELEASE:-local}" }
+    networks: [edge]
+    read_only: true
+    tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+  backend:
+    <<: *app
+    command: ["web"]
+    volumes:
+      - media:/data/media
+      - static:/app/staticfiles-shared
+      - backups:/backups:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [edge, internal]
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    volumes:
+      - media:/data/media
+      - backups:/backups:ro
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "run_worker", "--healthcheck"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # internal: database · edge: outbound HTTPS to Meta / Twilio / Anthropic
+    networks: [internal, edge]
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-medmind}
+      POSTGRES_USER: ${POSTGRES_USER:-medmind}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      TZ: Africa/Cairo
+    secrets: [db_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    shm_size: 256mb
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
+  backup:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
+    command: ["loop"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-medmind}
+      PGDATABASE: ${POSTGRES_DB:-medmind}
+      PGPASSWORD_FILE: /run/secrets/db_password
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-8}
+      BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-12}
+      TZ: Africa/Cairo
+    secrets: [db_password]
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - backups:/backups
+      - media:/media:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  edge: {}
+  internal: { internal: true }
+
+volumes:
+  pgdata: {}
+  media: {}
+  static: {}
+  backups: {}
+  caddy_data: {}
+  caddy_config: {}
+
+secrets:
+  db_password: { file: ./deploy/secrets/db_password }
+  database_url: { file: ./deploy/secrets/database_url }
+  django_secret_key: { file: ./deploy/secrets/django_secret_key }

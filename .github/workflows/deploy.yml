@@ -1,0 +1,57 @@
+# MedMind AI — deployment. Never runs by itself: started by hand, for a tagged release,
+# and held until a required reviewer approves the "production" (or "pilot") environment.
+#
+# One-time setup in GitHub (Settings → Environments): create "pilot" and "production",
+# add required reviewers, restrict them to protected branches/tags, and add the secrets
+# DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_PATH.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [pilot, production]
+        required: true
+      release:
+        description: Git tag to deploy (e.g. v1.0.0) — must already have passed CI
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Release passed CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release }}
+          fetch-depth: 0
+      - name: Release is a tag on the protected branch
+        run: |
+          git tag --points-at HEAD | grep -qx "${{ inputs.release }}" || { echo "Not a tag"; exit 1; }
+          git branch -r --contains HEAD | grep -qE "origin/(main|master)$" || { echo "Tag is not on the main branch"; exit 1; }
+
+  deploy:
+    name: Deploy ${{ inputs.release }} to ${{ inputs.environment }}
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}   # required reviewers approve here
+    timeout-minutes: 30
+    steps:
+      - name: Configure SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Run the deploy script on the server
+        run: |
+          ssh "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "cd '${{ secrets.DEPLOY_PATH }}' && ./deploy/scripts/deploy.sh '${{ inputs.release }}'"
