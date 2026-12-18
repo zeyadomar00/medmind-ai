@@ -1,5 +1,7 @@
 # 05 — Production Roadmap
 
+> **Deployment model (2026-12-18):** MedMind AI is sold as a **dedicated deployment per customer** (clinic or clinic group), not SaaS. See docs 24–27. The roadmap's production steps apply **per customer deployment**. Install and update process: docs 16 and 24 §7.
+
 ## Current status
 
 **Demo-complete, not production-ready.** The code base is healthy (clean types, passing tests, consistent architecture), but production needs: version-controlled history and CI, a real database, closing the branch-scoping and login-throttling gaps, deployment configuration, and real channel/storage integrations. Nothing below has been started beyond the foundation work in Prompt 01.

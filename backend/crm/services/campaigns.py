@@ -57,8 +57,9 @@ def resolve_audience(audience: dict, channel: str, extra_ids: list[str] | None =
         tagged = {pid for pid, tags in m.Patient.objects.filter(id__in=ids).values_list("id", "tags") if set(tags or []) & set(a["tags"])}
         ids = tagged
     ids |= set(m.Patient.objects.filter(id__in=extra_ids or []).values_list("id", flat=True))
-    rows = m.Patient.objects.filter(id__in=ids).values_list("id", "phone", "email")
-    reachable = [pid for pid, phone, email in rows if (email if channel == "email" else phone)]
+    rows = m.Patient.objects.filter(id__in=ids).values_list("id", "phone", "email", "marketing_opt_out")
+    # Unreachable on this channel, or withdrew marketing consent → excluded (counted in "excluded")
+    reachable = [pid for pid, phone, email, opted_out in rows if (email if channel == "email" else phone) and not opted_out]
     # Stable order like the mock (patient creation order ≈ id order isn't guaranteed) — sort by id
     return sorted(reachable), len(ids) - len(reachable)
 

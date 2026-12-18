@@ -483,7 +483,7 @@ export const en = {
       noRating: "Not rated yet",
       none: "None scheduled",
       tabs: { overview: "Overview", timeline: "Timeline", conversations: "Conversations", appointments: "Appointments", tasks: "Tasks", notes: "Notes", documents: "Documents" },
-      details: { title: "Patient details", phone: "Phone", email: "Email", city: "Area", gender: "Gender", birthDate: "Date of birth", branch: "Branch", owner: "Owner", source: "Source", lead: "Original lead", viewLead: "View lead", created: "Registered", tags: "Tags" },
+      details: { title: "Patient details", phone: "Phone", email: "Email", city: "Area", gender: "Gender", birthDate: "Date of birth", branch: "Branch", owner: "Owner", source: "Source", lead: "Original lead", viewLead: "View lead", created: "Registered", tags: "Tags", marketing: "Marketing messages", marketingAllowed: "Allowed", marketingOptedOut: "Opted out", marketingSaved: "Marketing preference saved" },
       openTasks: "Open tasks",
       recentActivity: "Recent activity",
       upcoming: "Upcoming",

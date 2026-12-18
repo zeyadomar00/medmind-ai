@@ -33,7 +33,7 @@ import type { Branch, ClinicHours, ClinicSettings, NotificationKind, Service, Sp
 import * as api from "@/lib/api";
 import { NOTIFICATION_KINDS, resolveSettings } from "@/lib/clinic-settings";
 import { useI18n, type TKey } from "@/i18n";
-import { useReference } from "@/hooks/queries";
+import { useDemoMode, useReference } from "@/hooks/queries";
 import { SETTINGS_KEY, useClinicSettings } from "@/hooks/use-clinic-settings";
 import { CLINIC } from "@/mock-data/seeds";
 import { PageHeader } from "@/components/layout/app-shell";
@@ -239,7 +239,7 @@ function ProfileSection({ settings, disabled }: { settings: Partial<ClinicSettin
   const { t } = useI18n();
   const { data: ref } = useReference();
   const b = ref?.branches[0];
-  const initial = settings.profile ?? { name: CLINIC.name, phone: b?.phone ?? "", email: "", website: "", address: b?.address ?? { en: "", ar: "" } };
+  const initial = settings.profile ?? { name: api.API_MODE === "mock" ? CLINIC.name : { en: "", ar: "" }, phone: b?.phone ?? "", email: "", website: "", address: b?.address ?? { en: "", ar: "" } };
   const [d, setD, dirty] = useDraft(initial);
   const save = useSaveSection("profile");
   return (
@@ -770,6 +770,7 @@ const MATRIX: { action: string; perms: Record<StaffRole, Perm> }[] = [
 
 function RolesSection() {
   const { t } = useI18n();
+  const demo = useDemoMode();
   const cell = (p: Perm) =>
     p === "yes" ? (
       <span className="inline-grid size-6 place-items-center rounded-full bg-success-soft text-success" title={t("settings.roles.allowed")}>
@@ -797,7 +798,7 @@ function RolesSection() {
             </tr>
           </thead>
           <tbody>
-            {MATRIX.map((row) => (
+            {MATRIX.filter((row) => demo || row.action !== "resetDemo").map((row) => (
               <tr key={row.action}>
                 <Td className="h-11 text-[13px]">{t(`settings.roles.actions.${row.action}` as TKey)}</Td>
                 {ROLE_COLS.map((r) => (

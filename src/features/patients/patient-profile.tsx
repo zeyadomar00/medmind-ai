@@ -38,7 +38,7 @@ import { useDialogs } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/display";
-import { Avatar, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "@/components/ui/primitives";
+import { Avatar, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "@/components/ui/primitives";
 import {
   Dialog,
   DialogBody,
@@ -62,7 +62,7 @@ import { AppointmentStatusBadge, PatientStatusBadge, SourceLabel, StageBadge } f
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { ConversationList, Count, NotesPanel, TagEditor, TasksPanel, Timeline } from "@/features/records/panels";
 import { useAssignableStaff } from "@/features/leads/lead-actions";
-import { useAddDocument, useDeleteDocument, usePatientDetail, useSetAppointmentStatus } from "./api";
+import { useAddDocument, useDeleteDocument, usePatientDetail, useSetAppointmentStatus, useUpdatePatient } from "./api";
 import { PATIENT_STATUSES, PatientRowMenu, usePatientMutations } from "./patient-actions";
 import { buildPatientSummary, type NextAction, type SummaryFact } from "./summary";
 import { availableTransitions, isReschedulable } from "@/features/appointments/status";
@@ -526,29 +526,27 @@ function DetailsCard({ detail }: { detail: PatientDetail }) {
   const { branchById } = useReference();
   const staff = useAssignableStaff();
   const m = usePatientMutations();
+  const { currentUser } = useReference();
+  const update = useUpdatePatient();
   const p = detail.patient;
-  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
-      <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate text-end font-medium">{children}</span>
-    </div>
-  );
+  const optedOut = !!p.marketingOptOut;
+  const canEditConsent = currentUser?.role !== "doctor";
   return (
     <Card className="h-fit">
       <CardHeader title={t("patients.profile.details.title")} />
       <div className="divide-y divide-border px-4 pb-2">
-        <Row label={t("patients.profile.details.phone")}>
+        <ProfileRow label={t("patients.profile.details.phone")}>
           <a href={`tel:${p.phone}`} dir="ltr" className="tabular hover:text-primary">
             {fmt.phone(p.phone)}
           </a>
-        </Row>
-        <Row label={t("patients.profile.details.email")}>{p.email ? <span dir="ltr">{p.email}</span> : <span className="text-subtle-foreground">—</span>}</Row>
-        <Row label={t("patients.profile.details.birthDate")}>{fmt.date(p.birthDate)}</Row>
-        <Row label={t("patients.profile.details.city")}>{l(p.city)}</Row>
-        <Row label={t("patients.profile.details.branch")}>{l(branchById.get(p.branchId)?.name)}</Row>
-        <Row label={t("patients.profile.details.source")}>
+        </ProfileRow>
+        <ProfileRow label={t("patients.profile.details.email")}>{p.email ? <span dir="ltr">{p.email}</span> : <span className="text-subtle-foreground">—</span>}</ProfileRow>
+        <ProfileRow label={t("patients.profile.details.birthDate")}>{fmt.date(p.birthDate)}</ProfileRow>
+        <ProfileRow label={t("patients.profile.details.city")}>{l(p.city)}</ProfileRow>
+        <ProfileRow label={t("patients.profile.details.branch")}>{l(branchById.get(p.branchId)?.name)}</ProfileRow>
+        <ProfileRow label={t("patients.profile.details.source")}>
           <SourceLabel source={p.source} />
-        </Row>
+        </ProfileRow>
         <div className="flex items-center justify-between gap-3 py-2 text-[13px]">
           <span className="shrink-0 text-muted-foreground">{t("patients.profile.details.owner")}</span>
           <Select value={p.assignedTo ?? "none"} onValueChange={(v) => m.assign(p, v === "none" ? null : v)}>
@@ -565,7 +563,23 @@ function DetailsCard({ detail }: { detail: PatientDetail }) {
             </SelectContent>
           </Select>
         </div>
-        <Row label={t("patients.profile.details.created")}>{fmt.date(p.createdAt)}</Row>
+        <div className="flex items-center justify-between gap-3 py-2 text-[13px]">
+          <span className="shrink-0 text-muted-foreground">{t("patients.profile.details.marketing")}</span>
+          <span className="flex items-center gap-2">
+            <span className={cn("whitespace-nowrap font-medium", optedOut && "text-danger")}>{optedOut ? t("patients.profile.details.marketingOptedOut") : t("patients.profile.details.marketingAllowed")}</span>
+            {canEditConsent && (
+              <Switch
+                checked={!optedOut}
+                disabled={update.isPending}
+                aria-label={t("patients.profile.details.marketing")}
+                onCheckedChange={(allowed) =>
+                  update.mutate({ id: p.id, patch: { marketingOptOut: !allowed } }, { onSuccess: () => toast.success(t("patients.profile.details.marketingSaved")), onError: () => toast.error(t("common.errorTitle")) })
+                }
+              />
+            )}
+          </span>
+        </div>
+        <ProfileRow label={t("patients.profile.details.created")}>{fmt.date(p.createdAt)}</ProfileRow>
         {detail.lead && (
           <div className="py-2.5">
             <div className="mb-1.5 text-[12px] text-muted-foreground">{t("patients.profile.details.lead")}</div>
@@ -828,5 +842,15 @@ function DocumentsTab({ detail }: { detail: PatientDetail }) {
         }}
       />
     </Card>
+  );
+}
+
+/** Label/value row (module level so React keeps it mounted between renders). */
+function ProfileRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 truncate text-end font-medium">{children}</span>
+    </div>
   );
 }

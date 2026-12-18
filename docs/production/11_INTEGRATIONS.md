@@ -2,6 +2,8 @@
 
 _Prompt 03. **No provider is live yet.** All six adapters are built and pass tests against simulated provider responses. A channel counts as live only after it is tested end-to-end with the clinic's own credentials (see 15)._
 
+> **Deployment model (2026-12-18):** MedMind AI is sold as a **dedicated deployment per customer** (clinic or clinic group), not SaaS. See docs 24–27. Each deployment has **its own** channel accounts and credentials in its own env file: the clinic's own Meta Business / WhatsApp number / Twilio account, webhooks pointing at that deployment's domain (ADR-005). No credential is shared between customers.
+
 ## Architecture
 
 ```
@@ -34,7 +36,7 @@ _Prompt 03. **No provider is live yet.** All six adapters are built and pass tes
 | Instagram Messaging | `InstagramAdapter` | ✓ | ✓ text (24 h window) | `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_ACCOUNT_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` | Built. **Not verified live** |
 | SMS (Twilio) | `SmsAdapter` | ✓ | ✓ + status callbacks | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `MEDMIND_PUBLIC_BASE_URL` | Built, signature verified in tests. **Not verified live** |
 | E-mail | `EmailAdapter` | — (needs an inbound-parse provider) | ✓ via SMTP | `MEDMIND_EMAIL_CHANNEL=1` + `DJANGO_EMAIL_*` | Outbound only |
-| Website live chat | `WebChatAdapter` | ✓ public widget API | ✓ | none (built in) | **Live** (internal, no third party). No widget script yet (frontend, Prompt 04) |
+| Website live chat | `WebChatAdapter` | ✓ public widget API | ✓ | none (built in) | **Locally tested end-to-end** (internal, no third party). Embeddable widget `/api/v1/webchat/widget.js`, origins allow-listed by `MEDMIND_WEBCHAT_ORIGINS` (see doc 37) |
 
 `GET /api/v1/integrations/` shows each channel's mode, which variables are **missing (names only, never values)**, and the result of the last health check. `POST /api/v1/integrations/<channel>/check/` (owners/managers) calls the provider with the stored credentials.
 

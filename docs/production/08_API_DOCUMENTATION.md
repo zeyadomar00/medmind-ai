@@ -35,16 +35,36 @@ Transport: JSON over HTTPS, same origin as the web app (Next.js proxies `/api/*`
 
 ## Endpoints
 
+Every deployment serves exactly one customer, so no path or header carries a tenant or customer id (doc 25, ADR-002).
+
+### Operations (public, no data)
+| Method | Path | Access | Response |
+| --- | --- | --- | --- |
+| GET | `/health/` | public | `{ok, release}` (liveness) |
+| GET | `/health/ready/` | public | `{ok, checks: {name: bool}}`; 503 when not ready |
+| GET | `/app/config/` | public | `{demo: bool}`. `false` in every customer deployment; the UI shows demo shortcuts only when `true` (F1) |
+| GET | `/system/status/` | owner, manager | full status incl. `customer` slug, `release`, backups (`state`, `lastVerify`) |
+| POST | `/client-errors/` | public, rate-limited | browser error report → 202 |
+
+### Website live chat (public, rate-limited)
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/webchat/widget.js` | Embeddable script (no cookies, `textContent` only). Embed: `<script src="https://APP_DOMAIN/api/v1/webchat/widget.js" data-lang="ar" async></script>` |
+| POST | `/webchat/start/` | `{name?, text}` → visitor token. Body may be sent as `text/plain` JSON (no CORS preflight) |
+| GET/POST | `/webchat/messages/` | Visitor polls / sends with its token |
+
+CORS: only origins listed in `MEDMIND_WEBCHAT_ORIGINS` get `Access-Control-Allow-Origin` (never credentials); OPTIONS → 204. Non-object JSON → 400.
+
 ### Auth
 | Method | Path | Access | Body / query → response |
 | --- | --- | --- | --- |
 | GET | `/auth/csrf/` | public | sets `csrftoken` |
-| POST | `/auth/login/` | public, throttled | `{email, password}` → `{staff, seesAllBranches}` |
+| POST | `/auth/login/` | public, throttled, **CSRF token required** | `{email, password}` → `{staff, seesAllBranches}` |
 | POST | `/auth/logout/` | any | → `{ok}` |
 | GET | `/auth/me/` | signed in | → `{staff, seesAllBranches}` |
 | POST | `/auth/password/change/` | signed in | `{currentPassword, newPassword}` |
-| POST | `/auth/password/reset/` | public, throttled | `{email}` → always `{ok:true}` |
-| POST | `/auth/password/reset/confirm/` | public, throttled | `{uid, token, newPassword}` |
+| POST | `/auth/password/reset/` | public, throttled, CSRF token required | `{email}` → always `{ok:true}` |
+| POST | `/auth/password/reset/confirm/` | public, throttled, CSRF token required | `{uid, token, newPassword}` |
 
 ### Reference, dashboard, search
 `GET /reference/` (branches, staff, services, current user) · `GET /dashboard/?period=7d|30d|90d|6m&branchId=` · `GET /search/?q=` · `GET /notifications/` · `GET /nav-counts/?branch=`
@@ -53,7 +73,7 @@ Transport: JSON over HTTPS, same origin as the web app (Next.js proxies `/api/*`
 `GET /leads/` (filters: `search, stage, status, source, assignedTo, serviceId, branchId`, sort, paging) · `POST /leads/` · `GET|PATCH /leads/:id/` · `GET /leads/:id/detail/` · `POST /leads/:id/stage/` `{stage, lostReason?}` · `POST /leads/bulk-stage/` `{ids, stage}` · `POST /leads/bulk-assign/` `{ids, staffId}` · `POST /leads/bulk-delete/` (managers)
 
 ### Patients & documents
-`GET /patients/` (filters, sort, paging) · `POST /patients/` `{name, phone, gender, birthDate, source, branchId, …}` · `GET|PATCH /patients/:id/` · `GET /patients/:id/detail/` (**audited read**) · `GET /patients/tags/` · `POST /patients/bulk-update/` · `POST /patients/bulk-delete/` (managers) · `POST /patients/:id/documents/` `{name, kind, sizeKb}` (types: pdf, jpg, jpeg, png, webp, heic, dcm; max `MEDMIND_DOCUMENT_MAX_KB`, default 20 MB) · `DELETE /documents/:id/`
+`GET /patients/` (filters, sort, paging) · `POST /patients/` `{name, phone, gender, birthDate, source, branchId, …}` · `GET|PATCH /patients/:id/` (`marketingOptOut: bool`, front desk and managers) · `GET /patients/:id/detail/` (**audited read**) · `GET /patients/tags/` · `POST /patients/bulk-update/` · `POST /patients/bulk-delete/` (managers) · `POST /patients/:id/documents/` `{name, kind, sizeKb}` (types: pdf, jpg, jpeg, png, webp, heic, dcm; max `MEDMIND_DOCUMENT_MAX_KB`, default 20 MB) · `DELETE /documents/:id/`
 
 ### Appointments
 | Method | Path | Notes |
@@ -75,7 +95,7 @@ Booking rule codes: `past`, `outside_hours`, `too_soon`, `doctor_unavailable`, `
 | GET | `/doctors/:id/availability/?date=YYYY-MM-DD&durationMin=30&branchId=` | doctor's branch | `{slots:[ISO…]}` — every start that would pass booking validation |
 
 ### Inbox
-`GET /conversations/?view=&channel=&search=` · `GET /conversations/counts/` · `GET|PATCH /conversations/:id/` · `POST /conversations/:id/messages/` `{body, kind: message|note, aiAssisted?}` · `POST …/read/` · `POST …/assign/` `{staffId}` · `POST …/resolve/` · `POST …/ai/draft/` `{mode: generate|improve|shorten|translate, text?, lang?}` (draft only — never sent) · `POST …/ai/summary/` · `POST …/ai/dismiss/` · `GET /reply-templates/`
+`GET /conversations/?view=&channel=&search=` · `GET /conversations/counts/` · `GET|PATCH /conversations/:id/` · `POST /conversations/:id/messages/` `{body, kind: message|note, aiAssisted?}` · `POST …/read/` · `POST …/assign/` `{staffId}` · `POST …/resolve/` · `POST …/ai/draft/` `{mode: generate|improve|shorten|translate, text?, lang?}` (draft only — never sent) · `POST …/ai/summary/` · `POST …/ai/dismiss/` · `GET /reply-templates/` (quick replies with **this deployment's** clinic name, branches and opening hours filled in; `{first}` is left for the composer, F2)
 
 ### Tasks & notes
 `GET|POST /tasks/` · `GET /tasks/query/` · `GET /tasks/counts/` · `POST /tasks/bulk/` · `PATCH /tasks/:id/` · `GET|POST /notes/`

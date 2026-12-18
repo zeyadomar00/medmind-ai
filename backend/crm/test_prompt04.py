@@ -118,7 +118,7 @@ class PreflightTests(TestCase):
             call_command("preflight", "--skip-services", stdout=io.StringIO())
 
     @override_settings(
-        DEBUG=False, SECRET_KEY="k" * 64, ALLOW_DEMO_DATA=False, SIMULATE_CHANNELS=False, PUBLIC_HOSTS=["app.clinic.example"],
+        DEBUG=False, SECRET_KEY="k" * 64, ALLOW_DEMO_DATA=False, CUSTOMER="nile-dental", SIMULATE_CHANNELS=False, PUBLIC_HOSTS=["app.clinic.example"],
         CSRF_TRUSTED_ORIGINS=["https://app.clinic.example"], FRONTEND_URL="https://app.clinic.example",
         CACHES={"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "medmind_cache"}},
     )

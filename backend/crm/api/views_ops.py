@@ -2,6 +2,7 @@
 Operations endpoints (Prompt 04).
 
     GET  /health/          liveness — process is up (no database, no auth). For container health checks.
+    GET  /app/config/      public UI flags for this deployment (demo mode on/off). No data.
     GET  /health/ready/    readiness — database, migrations, cache. 503 when not ready. No auth, no details.
     GET  /system/status/   full status for owners/managers: queues, worker, backups, integrations, release.
     POST /client-errors/   the web app reports a browser error (rate limited, truncated, no personal data kept).
@@ -26,6 +27,13 @@ client_log = logging.getLogger("crm.client")
 @require_GET
 def health(request):
     return JsonResponse({"ok": True, "release": settings.RELEASE})
+
+
+@require_GET
+def app_config(request):
+    """What the UI may show before sign-in. Demo shortcuts (demo accounts, "reset demo data")
+    appear only where demo data is allowed: never in a customer deployment (preflight blocks it)."""
+    return JsonResponse({"demo": bool(settings.ALLOW_DEMO_DATA)})
 
 
 @require_GET

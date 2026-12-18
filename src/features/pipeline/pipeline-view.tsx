@@ -157,13 +157,13 @@ export function PipelineView() {
     return {
       open: open.length,
       newCount: open.filter((ld) => ld.stage === "new").length,
-      followUpsDue: open.filter(isOverdue).length,
+      followUpsDue: open.filter((ld) => isOverdue(ld, now)).length,
       booked: booked.length,
       bookedConverted: booked.filter((ld) => ld.stage === "converted").length,
       winRate: won + lost ? won / (won + lost) : 0,
       stale: stale.length,
     };
-  }, [leads, now, isOverdue, staleDays]);
+  }, [leads, now, staleDays]);
 
   // ----- drawer -----
   const setOpenLead = (id: string | null) => {
@@ -201,7 +201,8 @@ export function PipelineView() {
         toast.error(t("pipeline.failed"));
       } finally {
         setOverrides((o) => {
-          const { [lead.id]: _drop, ...rest } = o;
+          const rest = { ...o };
+          delete rest[lead.id];
           return rest;
         });
       }

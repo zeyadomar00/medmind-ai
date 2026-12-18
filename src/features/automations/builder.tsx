@@ -119,8 +119,8 @@ function BuilderBody({ id, initial }: { id: string | null; initial: (Draft & { n
       ? { name: automationName(initial, locale), description: initial.description, enabled: initial.enabled, trigger: initial.trigger, conditions: initial.conditions, actions: initial.actions }
       : { name: "", enabled: true, trigger: { type: "lead_created" }, conditions: [], actions: [defaultAction("create_task")] },
   );
-  const original = React.useRef(JSON.stringify(draft));
-  const dirty = JSON.stringify(draft) !== original.current;
+  const [original, setOriginal] = React.useState(() => JSON.stringify(draft));
+  const dirty = JSON.stringify(draft) !== original;
   const patch = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }));
 
   const tab = params.get("tab") === "history" && id ? "history" : "builder";
@@ -142,7 +142,7 @@ function BuilderBody({ id, initial }: { id: string | null; initial: (Draft & { n
     const input = { ...draft, conditions: draft.conditions.filter((c) => c.value), ...(nameUnchanged ? { name: undefined } : {}) };
     if (nameUnchanged) delete (input as Partial<Draft>).name;
     const saved = await save.mutateAsync({ id: id ?? undefined, input });
-    original.current = JSON.stringify(draft);
+    setOriginal(JSON.stringify(draft));
     toast.success(id ? t("automations.builder.saved") : t("automations.builder.created"), { description: draft.name });
     if (!id) router.replace(`/automations/${saved.id}`);
   };

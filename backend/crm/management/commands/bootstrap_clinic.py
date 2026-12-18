@@ -2,7 +2,7 @@
 First-time setup of an empty production database: clinic profile, first branch, owner account.
 
     python manage.py bootstrap_clinic --clinic-en "Nile Dental" --clinic-ar "نايل لطب الأسنان" \
-        --branch-en "Maadi" --branch-ar "المعادي" \
+        --branch-en "Main branch" --branch-ar "الفرع الرئيسي" \
         --owner-en "Dr. Hany Said" --owner-ar "د. هاني سعيد" --owner-email owner@clinic.example [--print-link]
 
 No password is typed or stored here: the owner gets a one-time "set your password" link by e-mail

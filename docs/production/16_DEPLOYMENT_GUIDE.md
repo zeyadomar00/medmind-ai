@@ -4,6 +4,8 @@ _Prompt 04. **Nothing has been provisioned, bought or exposed publicly.** Everyt
 
 ## 1. Hosting options (evaluation)
 
+> **Deployment model:** every customer (clinic or clinic group) gets its **own** deployment on its **own** host, with its own database, secrets and backups. The options below apply **per customer**. Customer-owned cloud and on-premise hosting are also supported (doc 24 §3). The steps in this guide are repeated for each customer, with the naming conventions in doc 24 §4.
+
 Prices are rough monthly figures. Confirm them with each provider before buying.
 
 | Option | What | Approx. cost / month | Pros | Cons |
@@ -43,9 +45,15 @@ worker also has egress for Meta / Twilio / Anthropic
 | `deploy/caddy/Caddyfile` | HTTPS and routing |
 | `deploy/env/production.env.example` | Every setting, with no secrets |
 | `deploy/backup/*.sh` | Backup, restore verification, restore |
-| `deploy/scripts/deploy.sh`, `rollback.sh` | Release and rollback |
+| `deploy/scripts/new-customer.sh` | Prepares a **new customer's** env file and fresh secrets on its own host |
+| `deploy/scripts/deploy.sh`, `rollback.sh` | Release and rollback for **this** customer (registry or source mode) |
+| `deploy/scripts/make-bundle.sh` | Deploy bundle for a release: compose file + scripts, **no source, no secrets** |
+| `deploy/scripts/register-entry.sh` | One CSV line for QNT's deployment register (no secrets, no patient data) |
+| `deploy/tests/test-scripts.sh` | Tests of the scripts' customer-isolation rules (CI job *Deployment scripts*) |
 | `deploy/local-test/` | The local production-like test (127.0.0.1:8443) |
-| `.github/workflows/ci.yml`, `deploy.yml` | CI checks; manual, approved deployment |
+| `.github/workflows/ci.yml` | CI checks on every pull request |
+| `.github/workflows/release.yml` | On a version tag: builds the images once, pushes them to QNT's **private** registry, attaches the deploy bundle to a draft release |
+| `.github/workflows/deploy.yml` | Manual, approved deploy of one release to **one customer** (GitHub environment = customer slug) |
 
 **Container security.**
 
@@ -55,55 +63,69 @@ worker also has egress for Meta / Twilio / Anthropic
 - PostgreSQL has no published port.
 - Logs are rotated (5 × 20 MB per container).
 
-## 3. Server preparation (when approved)
+## 3. Server preparation (per customer, when approved)
+
+Every customer gets its **own** host (doc 24 §2–3). Repeat this section for each customer.
 
 1. Create the server (Ubuntu 24.04 LTS), with an SSH key only, no password login.
-   - Firewall: allow 22 from your IP, plus 80 and 443.
+   - Firewall: allow 22 from QNT's admin IPs only, plus 80 and 443.
    - Enable automatic security updates (`unattended-upgrades`).
 2. Install Docker Engine and the Compose plugin from Docker's official repository.
-3. Create a deploy user in the `docker` group, then `git clone` the repository to `/srv/medmind`.
-4. DNS: create an `A` record for `app.<clinic-domain>` pointing to the server IP. Caddy obtains the certificate automatically once DNS resolves.
-5. Secrets (on the server only):
+3. Create a deploy user in the `docker` group and a folder `/srv/medmind`.
+   - **Registry mode (default, required on customer-owned or on-premise hosts):** the folder only receives the deploy bundle (`deploy.yml` ships it on every release). Log in once to the private registry with a **read-only** token: `docker login ghcr.io -u <qnt-bot> --password-stdin`.
+   - **Source mode (QNT-managed hosts only):** `git clone` the repository into the folder.
+4. DNS: create an `A` record for the customer's app domain pointing to the server IP. Caddy obtains the certificate automatically once DNS resolves.
+5. Configuration and secrets, generated **for this customer only** (never copied from another customer):
    ```sh
-   install -d -m 700 deploy/secrets
-   openssl rand -base64 32 | tr -d '\n' > deploy/secrets/db_password
-   printf 'postgres://medmind:%s@db:5432/medmind' "$(cat deploy/secrets/db_password)" > deploy/secrets/database_url
-   openssl rand -base64 64 | tr -d '\n' > deploy/secrets/django_secret_key
-   chmod 444 deploy/secrets/*      # readable inside containers; the folder itself stays 700
+   ./deploy/scripts/new-customer.sh nile-dental app.niledental.com ghcr.io/qnt-tech/medmind   # omit the prefix for source mode
    ```
-6. `cp deploy/env/production.env.example deploy/env/production.env`, then fill in the domain, SMTP and `MEDMIND_ADMINS`. Leave the channel credentials empty until each channel is set up (docs 11 and 12).
+   - It writes `deploy/env/production.env` (slug, compose project `medmind-<slug>`, domain, image prefix) and random `deploy/secrets/{db_password,database_url,django_secret_key}` (mode 600).
+   - It refuses to run if the host already has an env file or secrets.
+   - Store a copy of the secrets in QNT's password manager under the customer's name.
+6. Fill in SMTP, `MEDMIND_ADMINS` and `ACME_EMAIL` in `production.env`. Leave channel credentials empty until each channel is set up with **the clinic's own accounts** (docs 11, 12; ADR-005).
 
 ## 4. First deploy
 
 ```sh
-./deploy/scripts/deploy.sh v1.0.0          # build → preflight → backup → migrate → start → health
+./deploy/scripts/deploy.sh v1.0.0          # images → preflight → backup → migrate → start → health
 docker compose -f docker-compose.prod.yml --env-file deploy/env/production.env \
   run --rm backend bootstrap_clinic --clinic-en "..." --clinic-ar "..." --branch-en "..." --branch-ar "..." \
   --owner-en "..." --owner-ar "..." --owner-email owner@clinic.example
+./deploy/scripts/register-entry.sh         # paste the line into QNT's deployment register
 ```
 
-- The owner receives a one-time "set your password" e-mail.
-- They then add branches, services, staff, doctor schedules and clinic hours in Settings and Team. Staff get their own invite e-mails.
-- No demo data exists in production (`MEDMIND_ALLOW_DEMO_DATA=0` and `preflight` blocks it).
+- `deploy.sh` refuses to run without `MEDMIND_CUSTOMER`. In registry mode it also refuses a deploy bundle of another release. `preflight` blocks a missing or invalid customer slug, demo data, debug mode and unsafe settings.
+- The owner receives a one-time "set your password" e-mail. They then add branches, services, staff, doctor schedules and clinic hours. The clinic's name, branches and hours are used in reply templates automatically (no code change per customer).
+- No demo data and **no demo UI** exist in a customer deployment: `MEDMIND_ALLOW_DEMO_DATA=0`, and `/api/v1/app/config/` returns `demo: false`, which hides the demo account shortcuts and "Reset demo data".
 
-## 5. Releases
+## 5. Releases (one build, many customers)
 
-1. A pull request runs CI (`ci.yml`): lint, strict types, unit tests, build, Django checks, the migration check, the full test suite on PostgreSQL 17, and both Docker images.
-2. Merge to the protected `main` branch, then tag (`v1.0.1`).
-3. **Actions → Deploy → Run workflow** (`deploy.yml`): pick the environment and tag. A **required reviewer approves** the environment, then the server runs `deploy.sh`.
-4. Nothing deploys automatically: no deploy runs on push or merge.
+1. A pull request runs CI (`ci.yml`): lint, strict types, unit tests, build, Django checks, the migration check, the full test suite on PostgreSQL 17, the deployment-script tests and both Docker images.
+2. Merge to the protected `main` branch, then tag (`v1.0.1`) with release notes: features, fixes, **migration notes** (schema change? code-only rollback possible?) and a **security** flag.
+3. `release.yml` runs on the tag. It builds both images **once**, pushes them to QNT's **private** registry, and attaches the deploy bundle to a draft release.
+4. For each customer, in the agreed maintenance window and in waves (doc 24 §7): **Actions → Deploy → Run workflow** (`deploy.yml`), enter the **customer slug** and the tag.
+   - A **required QNT reviewer approves** that customer's environment.
+   - The job ships the bundle and runs `deploy.sh` on that customer's host only.
+5. Nothing deploys automatically: no deploy runs on push, merge or tag.
 
 **Branch protection (set in GitHub → Settings → Branches → `main`):**
 
 - require a pull request with 1 approval;
-- require the status checks *Frontend*, *Backend* and *Docker images*;
+- require the status checks *Frontend*, *Backend*, *Security scans*, *Deployment scripts* and *Docker images*;
 - require the branch to be up to date;
 - no force-push, no deletion;
 - include administrators.
 
-**Environments `pilot` and `production`:** required reviewers, and deployments only from protected branches and tags.
+**One GitHub environment per customer deployment**, named exactly like its slug (`nile-dental`, `nile-dental-pilot`), each with:
+- required reviewers;
+- deployments only from protected branches and tags;
+- **that customer's secrets only**: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_PATH`;
+- variable `DEPLOY_MODE`: `registry` (default) or `source`.
 
-**Rollback:** `./deploy/scripts/rollback.sh` returns to the previous tag. Migrations so far only add tables and columns, so older code runs on the newer schema. When a release can't guarantee that, its notes must say so, and rollback becomes a restore (doc 18).
+**Rollback:** `./deploy/scripts/rollback.sh` returns this customer to its previous release.
+- Migrations so far only add tables and columns, so older code runs on the newer schema.
+- When a release can't guarantee that, its notes must say so, and rollback becomes a restore (doc 18).
+- Every deploy and rollback is appended to `deploy/.releases/history.log` on the host.
 
 ## 6. Verified locally (2026-12-18)
 

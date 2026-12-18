@@ -192,6 +192,12 @@ export const updateService = (id: ID, patch: Partial<ServiceInput>): Promise<Ser
 export const getClinicSettings = (): Promise<ClinicSettings> => (mock ? mockAnalytics.getClinicSettings() : http.get("/settings/"));
 export const updateClinicSettings = (patch: Partial<ClinicSettings>): Promise<ClinicSettings> => (mock ? mockAnalytics.updateClinicSettings(patch) : http.patch("/settings/", patch));
 
+/** Per-deployment UI flags. `demo` is true only where demo data is allowed (never in a customer deployment). */
+export interface AppConfig {
+  demo: boolean;
+}
+export const getAppConfig = (): Promise<AppConfig> => (mock ? Promise.resolve({ demo: true }) : http.get("/app/config/"));
+
 /* Auth (Django mode only — the mock has a single signed-in demo user) */
 export interface Me {
   staff: import("@/types").Staff;

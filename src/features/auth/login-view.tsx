@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Languages, Loader2, LogIn } from "lucide-react";
 import * as api from "@/lib/api";
+import { useDemoMode } from "@/hooks/queries";
 import { ApiError } from "@/lib/api/http";
 import { useI18n } from "@/i18n";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { Card } from "@/components/ui/display";
 import { Input, Label } from "@/components/ui/primitives";
 import { LogoMark } from "@/components/layout/logo";
 
-/** Staff accounts created by `manage.py seed_demo` (one per role) */
+/** Staff accounts created by `manage.py seed_demo` (one per role). Shown only where demo data is allowed. */
 const DEMO_ACCOUNTS = [
   { email: "hesham.fawzy@cmc-eg.com", role: "owner" },
   { email: "omar.khaled@cmc-eg.com", role: "manager" },
@@ -34,6 +35,7 @@ export function LoginView() {
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const isMock = api.API_MODE === "mock";
+  const demo = useDemoMode();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +98,7 @@ export function LoginView() {
             </form>
           )}
         </Card>
-        {!isMock && (
+        {!isMock && demo && (
           <div className="mt-5 rounded-xl border border-dashed border-border-strong p-4">
             <div className="text-[12px] font-semibold text-muted-foreground">{t("auth.demoAccounts")}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">

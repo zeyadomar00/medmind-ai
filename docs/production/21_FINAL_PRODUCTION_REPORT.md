@@ -138,3 +138,6 @@ Sources:
 4. Deploy the pilot (doc 16 §4, doc 20 §2), then run the smoke checklist.
 5. Send `docs/legal/*` to an Egyptian lawyer. Start the PDPC process.
 6. Run the pilot on test data for at least 2 weeks, then use the go-live gate (doc 20 §7).
+
+## Addendum (2026-12-18): deployment model
+Product decision: MedMind AI is a **dedicated deployment per customer**, not SaaS. See doc 24 (deployment model) and doc 25 (architecture decisions and findings F1–F9). The launch decision above applies to **one customer's pilot deployment**. **Update (same day): findings F1–F9 are resolved and validated** (docs 26–28). Demo UI is hidden in customer deployments, clinic identity comes from each deployment's data, deployments carry a customer identity, backups are labelled and guarded per customer, and releases ship as private images. Remaining blockers: doc 29.

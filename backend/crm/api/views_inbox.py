@@ -169,4 +169,4 @@ def ai_dismiss(request, conv_id):
 
 @api_view(["GET"])
 def reply_templates(request):
-    return Response(ai.TEMPLATES)
+    return Response(ai.reply_templates())

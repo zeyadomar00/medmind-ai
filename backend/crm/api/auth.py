@@ -15,6 +15,16 @@ class SessionAuth(SessionAuthentication):
         return "Session"
 
 
+class CsrfAlwaysSessionAuth(SessionAuth):
+    """For the anonymous auth endpoints (login, password reset): DRF checks CSRF only for signed-in sessions,
+    so without this a third-party page could sign a browser in to another account (login CSRF).
+    The SPA already sends X-CSRFToken on every POST."""
+
+    def authenticate(self, request):
+        self.enforce_csrf(request)
+        return super().authenticate(request)
+
+
 def staff_of(request) -> Staff:
     staff = getattr(request.user, "staff", None)
     if staff is None:

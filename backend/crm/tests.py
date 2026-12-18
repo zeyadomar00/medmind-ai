@@ -58,7 +58,9 @@ class AuthTests(ApiTestCase):
 
     def test_csrf_enforced_for_session_writes(self):
         c = APIClient(enforce_csrf_checks=True)
-        c.post("/api/auth/login/", {"email": MANAGER, "password": settings.DEMO_PASSWORD}, format="json")
+        c.get("/api/auth/csrf/")  # sign in the way the SPA does: login itself needs the token too
+        r = c.post("/api/auth/login/", {"email": MANAGER, "password": settings.DEMO_PASSWORD}, format="json", HTTP_X_CSRFTOKEN=c.cookies["csrftoken"].value)
+        self.assertEqual(r.status_code, 200)
         self.assertEqual(c.post("/api/notes/", {"leadId": m.Lead.objects.first().id, "body": "x"}, format="json").status_code, 403)
 
 

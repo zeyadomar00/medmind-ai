@@ -66,6 +66,11 @@ def apply_patient_input(p: m.Patient, data: dict):
             setattr(p, field, "" if v is None and field == "email" else v)
     if data.get("birthDate"):
         p.birth_date = parse_datetime(data["birthDate"]) or p.birth_date
+    if "marketingOptOut" in data:
+        opted = bool(data["marketingOptOut"])
+        if opted and not p.marketing_opt_out:
+            p.marketing_opt_out_at = timezone.now()
+        p.marketing_opt_out = opted
 
 
 @api_view(["GET", "POST"])

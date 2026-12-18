@@ -159,7 +159,11 @@ def seed_demo(path: Path = FIXTURE, *, with_users: bool = True) -> dict:
 
     cs = m.ClinicSettings.load()
     cs.receptionist = None
-    cs.config = {}
+    # The demo clinic's identity lives in its data like any customer's, never in code
+    demo = data.get("clinic") or {}
+    first = data["branches"][0] if data.get("branches") else {}
+    cs.config = {"profile": {"name": demo.get("name") or {"en": "", "ar": ""}, "phone": first.get("phone", ""), "email": "", "website": "",
+                             "address": first.get("address") or {"en": "", "ar": ""}}} if demo.get("name") else {}
     cs.save()
 
     users = _link_users() if with_users else 0

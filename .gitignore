@@ -87,3 +87,4 @@ desktop.ini
 # ── Unreviewed local files ───────────────────────────────────
 # Image dropped in the root during design work — review before sharing
 image-*.jpg
+deploy/RELEASE

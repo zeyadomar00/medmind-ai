@@ -181,6 +181,9 @@ class Patient(SearchableMixin, PrefixedModel):
     assigned_to = models.ForeignKey(Staff, null=True, blank=True, on_delete=models.SET_NULL, related_name="patients")
     lead = models.ForeignKey(Lead, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField()
+    # Direct marketing (campaigns) needs consent; the patient can withdraw it at any time (Egypt PDPL).
+    marketing_opt_out = models.BooleanField(default=False)
+    marketing_opt_out_at = models.DateTimeField(null=True, blank=True)
 
     def search_fields(self):
         return [self.name_en, self.name_ar, self.phone, self.email, self.code]

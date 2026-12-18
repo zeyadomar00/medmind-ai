@@ -10,7 +10,7 @@ _Prompt 02 · Django 5.2 + PostgreSQL 18 (production) / SQLite (local dev & test
 | Connections | `CONN_MAX_AGE` (env `DJANGO_DB_CONN_MAX_AGE`, default 60 s) + `CONN_HEALTH_CHECKS` |
 | Migrations | `0001`–`0008`; **`0008_production_schema`** (this milestone) adds constraints, indexes, `DoctorSchedule`, `DoctorTimeOff`, `AuditLog` |
 | Data checked before 0008 | 0 duplicate staff e-mails, 0 duplicate patient codes, 0 ratings outside 1–5, 0 durations outside 5–480 min |
-| Tenancy | **Single clinic per deployment** (one database = one clinic). Clinic profile lives in `ClinicSettings.config["profile"]`. Multi-clinic SaaS would add a `Clinic` FK to every table — deliberately not done (see "Decisions") |
+| Tenancy | **Single clinic per deployment** (one database = one clinic). Clinic profile lives in `ClinicSettings.config["profile"]`. MedMind AI is sold as a **dedicated deployment per customer**, not SaaS, so there is no `Clinic` FK and none is planned (doc 25, ADR-002) |
 
 ## Model map
 
@@ -75,7 +75,7 @@ Verified by `crm/test_prompt02.py::DatabaseIntegrityTests` (constraints raise `I
 | DB-02 | Business JSON (`audience`, `config`, `trigger`) is schema-less | Low | `Campaign.audience`, `ClinicSettings.config` | Validated on write (`clinic_settings.validate`, `views_automations._validate`); add JSON Schema checks if they grow | — | S |
 | DB-03 | `Activity` and `AuditLog` grow without bound | Medium | append-only tables | Partition or archive monthly once > ~10 M rows; retention policy per law | — | M |
 | DB-04 | Full-text search uses `search_text LIKE` | Low | `SearchableMixin` | PostgreSQL `pg_trgm` GIN index on `search_text` when data grows | Extension approval | S |
-| DB-05 | Single-tenant design | Info | no `Clinic` table | Keep: one DB per clinic (strong isolation, simple backups). Revisit only for a SaaS model | Product decision | L |
+| DB-05 | Single-tenant design | Info | no `Clinic` table | **Final:** one DB per customer deployment (strong isolation, simple backups). Product decision 2026-12-18: dedicated deployments, no SaaS (doc 24, doc 25 ADR-001/002) | Product decision | L |
 
 ## Decisions
 

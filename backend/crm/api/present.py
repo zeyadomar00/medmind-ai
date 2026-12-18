@@ -81,6 +81,7 @@ def patient(p: m.Patient) -> dict:
         "assignedTo": p.assigned_to_id,
         "leadId": p.lead_id,
         "createdAt": iso(p.created_at),
+        "marketingOptOut": p.marketing_opt_out,
     }
     if p.email:
         out["email"] = p.email

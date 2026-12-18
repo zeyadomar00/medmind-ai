@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.csrf import ensure_csrf_cookie
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
@@ -32,7 +32,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from .. import models as m
 from ..services.audit import audit
 from . import present
-from .auth import staff_of
+from .auth import CsrfAlwaysSessionAuth, staff_of
 from .errors import ApiError
 from .params import body
 
@@ -78,6 +78,7 @@ def csrf(request):
 
 
 @api_view(["POST"])
+@authentication_classes([CsrfAlwaysSessionAuth])
 @permission_classes([AllowAny])
 @throttle_classes([LoginThrottle])
 def login_view(request):
@@ -141,6 +142,7 @@ def send_password_email(user, *, invite: bool = False) -> None:
 
 
 @api_view(["POST"])
+@authentication_classes([CsrfAlwaysSessionAuth])
 @permission_classes([AllowAny])
 @throttle_classes([ResetThrottle])
 def password_reset(request):
@@ -155,6 +157,7 @@ def password_reset(request):
 
 
 @api_view(["POST"])
+@authentication_classes([CsrfAlwaysSessionAuth])
 @permission_classes([AllowAny])
 @throttle_classes([ResetThrottle])
 def password_reset_confirm(request):

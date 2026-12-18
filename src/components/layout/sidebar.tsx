@@ -8,7 +8,7 @@ import * as api from "@/lib/api";
 import { Building2, Check, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, RotateCcw } from "lucide-react";
 import { NAV_GROUPS, isReady } from "@/lib/constants/navigation";
 import { useI18n } from "@/i18n";
-import { useBranchName, useNavCounts, useReference } from "@/hooks/queries";
+import { useBranchName, useDemoMode, useNavCounts, useReference } from "@/hooks/queries";
 import { useDialogs, useUi } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 import { Avatar, Tooltip } from "@/components/ui/primitives";
@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/overlays";
 import { LogoMark } from "./logo";
+import { canResetDemo as canResetDemoFor } from "@/lib/demo";
 
 export function SidebarContent({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -30,6 +31,7 @@ export function SidebarContent({ collapsed = false, onNavigate }: { collapsed?: 
   const toggle = useUi((s) => s.toggleSidebar);
   const showDialog = useDialogs((s) => s.show);
   const { currentUser } = useReference();
+  const demo = useDemoMode();
 
   return (
     <div className="flex h-full flex-col">
@@ -93,7 +95,7 @@ export function SidebarContent({ collapsed = false, onNavigate }: { collapsed?: 
 
       {/* Footer */}
       <div className="shrink-0 space-y-1 border-t border-sidebar-border p-2">
-        {!collapsed && canResetDemo(currentUser?.role) && (
+        {!collapsed && canResetDemo(currentUser?.role, demo) && (
           <button
             onClick={() => showDialog("reset")}
             className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -125,8 +127,8 @@ export function SidebarContent({ collapsed = false, onNavigate }: { collapsed?: 
   );
 }
 
-/** Mock: anyone can reset the demo. Django: only owners/managers (the API enforces it too). */
-export const canResetDemo = (role?: string) => api.API_MODE === "mock" || role === "owner" || role === "manager";
+/** See src/lib/demo.ts: demo controls only where the deployment allows demo data (never at a customer). */
+export const canResetDemo = (role: string | undefined, demo: boolean) => canResetDemoFor(role, demo, api.API_MODE);
 
 function BranchSwitcher({ collapsed }: { collapsed: boolean }) {
   const { t, l } = useI18n();
@@ -135,7 +137,7 @@ function BranchSwitcher({ collapsed }: { collapsed: boolean }) {
   const setBranch = useUi((s) => s.setBranch);
   const branchName = useBranchName();
   const clinicName = useClinicName();
-  const branches = data?.branches ?? [];
+  const branches = React.useMemo(() => data?.branches ?? [], [data]);
   // Staff limited to one branch (Django mode) are pinned to it — no "All branches"
   const pinned = branches.length === 1 ? branches[0].id : null;
   React.useEffect(() => {

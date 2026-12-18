@@ -122,7 +122,25 @@ def check_backups() -> dict:
         return {"ok": False, "state": "no_backups"}
     newest = max(files, key=lambda f: f.stat().st_mtime)
     age_h = (time.time() - newest.stat().st_mtime) / 3600
-    return {"ok": age_h <= settings.BACKUP_MAX_AGE_HOURS, "state": "fresh" if age_h <= settings.BACKUP_MAX_AGE_HOURS else "stale", "ageHours": round(age_h, 1), "count": len(files)}
+    out = {"ok": age_h <= settings.BACKUP_MAX_AGE_HOURS, "state": "fresh" if age_h <= settings.BACKUP_MAX_AGE_HOURS else "stale", "ageHours": round(age_h, 1), "count": len(files)}
+    # Backups are labelled with the customer they belong to (backup.sh writes db-*.meta)
+    meta = _read_meta(newest.with_suffix(".meta"))
+    if meta.get("customer") and settings.CUSTOMER and meta["customer"] != settings.CUSTOMER:
+        out.update(ok=False, state="foreign")  # someone mounted another customer's backups here
+    # Last recovery test (verify-restore.sh writes .last-verify)
+    verify = _read_meta(p / ".last-verify")
+    if verify.get("at"):
+        out["lastVerify"] = {"at": verify["at"], "result": verify.get("result", ""), "file": verify.get("file", "")}
+    return out
+
+
+def _read_meta(path: Path) -> dict:
+    """key=value lines written by the backup scripts (no secrets in them)."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    return {k.strip(): v.strip() for k, _, v in (ln.partition("=") for ln in lines) if k.strip()}
 
 
 def check_queues() -> dict:
@@ -173,7 +191,7 @@ def full_status() -> dict:
         checks["integrations"] = check_integrations()
     checks["worker"] = check_worker()
     checks["backups"] = check_backups()
-    return {"ok": all(c["ok"] for c in checks.values()), "release": settings.RELEASE, "at": timezone.now().isoformat(), "checks": checks}
+    return {"ok": all(c["ok"] for c in checks.values()), "customer": settings.CUSTOMER, "release": settings.RELEASE, "at": timezone.now().isoformat(), "checks": checks}
 
 
 # ── Alerts ───────────────────────────────────────────────────────────────
@@ -205,6 +223,6 @@ def _send(subject: str, text: str) -> None:
     if not settings.ADMINS:
         return
     try:
-        mail_admins(f"[MedMind {settings.RELEASE}] {subject}", text, fail_silently=False)
+        mail_admins(f"{settings.RELEASE}: {subject}", text, fail_silently=False)  # prefix "[MedMind <customer>]" from EMAIL_SUBJECT_PREFIX
     except Exception as e:
         log.error("alert e-mail failed: %s", type(e).__name__)

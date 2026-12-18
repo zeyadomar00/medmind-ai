@@ -1,0 +1,59 @@
+# MedMind AI — build a release ONCE for all customers (docs 24 §7, ADR-008, finding F8).
+# On a version tag (v1.4.2) on main: build the backend and frontend images, push them to the
+# PRIVATE GitHub Container Registry of the QNT organisation, and attach the deploy bundle
+# (compose file + deploy scripts, no application source) to a draft GitHub release.
+# Customer hosts then PULL these exact images with a read-only token: the same tested artefact
+# everywhere, and no source code on customer-owned or on-premise hosts.
+#
+# Nothing is deployed here. Deploys are per customer, by hand, with approval (deploy.yml).
+# One-time: keep the packages private (Org → Packages → visibility), give each customer host a
+# read-only token (read:packages) for `docker login ghcr.io`.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write   # draft release with the deploy bundle
+  packages: write   # push images to ghcr.io (private)
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      RELEASE: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag is on main
+        run: git branch -r --contains HEAD | grep -qE "origin/(main|master)$" || { echo "Tag is not on the main branch"; exit 1; }
+      - name: Registry login
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push images
+        run: |
+          PREFIX="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/medmind"
+          docker build --pull --label "org.opencontainers.image.version=$RELEASE" --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$PREFIX-backend:$RELEASE" ./backend
+          docker build --pull --build-arg "MEDMIND_RELEASE=$RELEASE" --label "org.opencontainers.image.version=$RELEASE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$PREFIX-frontend:$RELEASE" .
+          test "$(docker run --rm --entrypoint id "$PREFIX-backend:$RELEASE" -u)" = "10001"
+          for img in "$PREFIX-backend:$RELEASE" "$PREFIX-frontend:$RELEASE"; do   # scan BEFORE anything is pushed
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln,secret \
+              --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$img"
+          done
+          docker push "$PREFIX-backend:$RELEASE"
+          docker push "$PREFIX-frontend:$RELEASE"
+          echo "Images: $PREFIX-backend:$RELEASE, $PREFIX-frontend:$RELEASE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy bundle on a draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sh deploy/scripts/make-bundle.sh "$RELEASE"
+          gh release create "$RELEASE" --draft --verify-tag --title "MedMind AI $RELEASE" \
+            --notes "Fill in: features, fixes, MIGRATION NOTES (schema change? rollback code-only?), SECURITY flag." \
+            "dist/medmind-deploy-$RELEASE.tar.gz" "dist/medmind-deploy-$RELEASE.tar.gz.sha256"

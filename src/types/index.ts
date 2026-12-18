@@ -112,6 +112,8 @@ export interface Patient {
   assignedTo: ID | null;
   leadId: ID | null;
   createdAt: ISODate;
+  /** Patient withdrew consent to marketing (campaigns skip them). Appointment care messages are unaffected. */
+  marketingOptOut?: boolean;
 }
 
 export type AppointmentStatus =

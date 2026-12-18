@@ -5,6 +5,8 @@ Production configuration check — run before every deploy (CI and the deploy sc
 
 Reports variable NAMES and problems only, never values.
 """
+import re
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
@@ -19,6 +21,10 @@ def problems() -> tuple[list[str], list[str]]:
         block.append("DJANGO_SECRET_KEY must be a long random value")
     if settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"):
         block.append("DATABASE_URL must point to PostgreSQL")
+    if not settings.CUSTOMER:
+        block.append("MEDMIND_CUSTOMER must name this customer deployment (a slug like nile-dental, docs 24 §4)")
+    elif not re.match(settings.CUSTOMER_SLUG_RE, settings.CUSTOMER):
+        block.append("MEDMIND_CUSTOMER must be lowercase letters, digits and dashes (max 40)")
     if settings.ALLOW_DEMO_DATA:
         block.append("MEDMIND_ALLOW_DEMO_DATA must be 0 (demo data stays out of real clinics)")
     if settings.SIMULATE_CHANNELS:

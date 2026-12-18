@@ -81,6 +81,12 @@ export function useSetTaskStatus() {
   return useMutation({ mutationFn: ({ id, status }: { id: ID; status: "open" | "done" }) => api.setTaskStatus(id, status), onSuccess: invalidate });
 }
 
+/** True only where demo data is allowed. False while loading or on error, so demo UI never flashes in a clinic deployment. */
+export function useDemoMode(): boolean {
+  const q = useQuery({ queryKey: ["app-config"], queryFn: api.getAppConfig, staleTime: Infinity, retry: 1 });
+  return q.data?.demo === true;
+}
+
 export function useResetDemo() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: api.resetDemoData, onSuccess: () => qc.invalidateQueries() });

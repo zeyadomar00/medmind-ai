@@ -47,7 +47,7 @@ import {
 } from "@/components/ui/overlays";
 import { EmptyState } from "@/components/shared/states";
 import { useI18n } from "@/i18n";
-import { useNotifications, useReference } from "@/hooks/queries";
+import { useDemoMode, useNotifications, useReference } from "@/hooks/queries";
 import { useDialogs, useUi } from "@/stores/ui";
 import type { NotificationItem } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -273,6 +273,7 @@ function ThemeSwitch() {
 function UserMenu() {
   const { t, l, locale, setLocale } = useI18n();
   const { currentUser } = useReference();
+  const demo = useDemoMode();
   const show = useDialogs((s) => s.show);
   if (!currentUser) return <div className="size-8" />;
   return (
@@ -303,7 +304,7 @@ function UserMenu() {
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {canResetDemo(currentUser.role) && (
+        {canResetDemo(currentUser.role, demo) && (
           <DropdownMenuItem onSelect={() => show("reset")}>
             <RotateCcw /> {t("topbar.resetDemo")}
           </DropdownMenuItem>

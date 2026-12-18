@@ -39,13 +39,6 @@ export function AppointmentDetailsDialog({ appointment: a, onClose }: { appointm
     onClose();
   };
 
-  const Row = ({ icon: Icon, label, children }: { icon: typeof Clock3; label: string; children: React.ReactNode }) => (
-    <div className="flex items-start gap-3 py-2">
-      <Icon className="mt-0.5 size-4 shrink-0 text-subtle-foreground" />
-      <div className="w-24 shrink-0 text-[12.5px] text-muted-foreground">{label}</div>
-      <div className="min-w-0 flex-1 text-[13px] font-medium">{children}</div>
-    </div>
-  );
 
   return (
     <>
@@ -66,21 +59,21 @@ export function AppointmentDetailsDialog({ appointment: a, onClose }: { appointm
               <AppointmentStatusBadge status={a.status} />
             </div>
             <div className="divide-y divide-border">
-              <Row icon={Clock3} label={t("appointments.details.when")}>
+              <DetailRow icon={Clock3} label={t("appointments.details.when")}>
                 <span className="tabular">
                   {fmt.time(start)} – {fmt.time(end)}
                 </span>
                 <span className="ms-2 text-muted-foreground">({t("forms.appointment.duration", { n: a.durationMin })})</span>
-              </Row>
-              <Row icon={Stethoscope} label={t("appointments.details.doctor")}>{l(a.doctorName)}</Row>
-              <Row icon={Tag} label={t("appointments.details.service")}>{l(a.serviceName)}</Row>
-              <Row icon={MapPin} label={t("appointments.details.branch")}>{l(branchById.get(a.branchId)?.name)}</Row>
-              <Row icon={Star} label={t("appointments.details.feedback")}>
+              </DetailRow>
+              <DetailRow icon={Stethoscope} label={t("appointments.details.doctor")}>{l(a.doctorName)}</DetailRow>
+              <DetailRow icon={Tag} label={t("appointments.details.service")}>{l(a.serviceName)}</DetailRow>
+              <DetailRow icon={MapPin} label={t("appointments.details.branch")}>{l(branchById.get(a.branchId)?.name)}</DetailRow>
+              <DetailRow icon={Star} label={t("appointments.details.feedback")}>
                 {a.status === "completed" ? <RatingInput appointmentId={a.id} value={a.rating} /> : <span className="font-normal text-subtle-foreground">{t("patients.profile.notRated")}</span>}
-              </Row>
-              <Row icon={CalendarClock} label={t("appointments.details.notes")}>
+              </DetailRow>
+              <DetailRow icon={CalendarClock} label={t("appointments.details.notes")}>
                 {a.notes ? <span className="font-normal whitespace-pre-wrap">{a.notes}</span> : <span className="font-normal text-subtle-foreground">{t("appointments.details.noNotes")}</span>}
-              </Row>
+              </DetailRow>
             </div>
             {transitions.length > 0 && (
               <div>
@@ -129,5 +122,16 @@ export function AppointmentDetailsDialog({ appointment: a, onClose }: { appointm
         onConfirm={() => change("cancelled")}
       />
     </>
+  );
+}
+
+/** Label/value row (module level so React keeps it mounted between renders). */
+function DetailRow({ icon: Icon, label, children }: { icon: typeof Clock3; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 py-2">
+      <Icon className="mt-0.5 size-4 shrink-0 text-subtle-foreground" />
+      <div className="w-24 shrink-0 text-[12.5px] text-muted-foreground">{label}</div>
+      <div className="min-w-0 flex-1 text-[13px] font-medium">{children}</div>
+    </div>
   );
 }

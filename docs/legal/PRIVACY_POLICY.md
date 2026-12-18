@@ -32,7 +32,7 @@ We do **not** collect payment card data in MedMind AI.
 An automated assistant may **draft** replies to your messages and suggest free appointment times. **A staff member reviews every reply before it is sent.** The assistant does not diagnose, prescribe or give medical advice. Medical questions are passed to qualified staff. [If an external AI provider is enabled: message text may be processed by [provider] in [country] under a data processing agreement and the cross-border transfer authorization required by law.]
 
 ## 5. Who we share it with
-- **Service providers (processors):** [hosting provider, country]; the messaging platforms you chose (Meta for WhatsApp, Messenger and Instagram; [SMS provider]); [e-mail provider]; [AI provider, if enabled]. Each is bound by a contract.
+- **Service providers (processors):** QNT TECH, which supplies and maintains our clinic software (a system dedicated to our clinic, not shared with other clinics) [and hosts it, if applicable]; [hosting provider, country]; the messaging platforms you chose (Meta for WhatsApp, Messenger and Instagram; [SMS provider]); [e-mail provider]; [AI provider, if enabled]. Each is bound by a contract.
 - **Nobody else:** we never sell your data. We disclose it to authorities only when the law requires it.
 
 ## 6. Transfers outside Egypt

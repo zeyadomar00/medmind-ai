@@ -28,6 +28,7 @@ urlpatterns = [
     # operations (health checks are public and carry no data)
     r("health", ops.health, "health"),
     r("health/ready", ops.ready, "health-ready"),
+    r("app/config", ops.app_config, "app-config"),
     r("system/status", ops.system_status, "system-status"),
     r("client-errors", ops.client_errors, "client-errors"),
     # auth
@@ -90,6 +91,7 @@ urlpatterns = [
     r("webhooks/twilio/sms", integ.twilio_sms_webhook, "webhook-twilio-sms"),
     r("webhooks/twilio/status", integ.twilio_status_webhook, "webhook-twilio-status"),
     r("webchat/start", integ.webchat_start, "webchat-start"),
+    re_path(r"^webchat/widget\.js$", integ.webchat_widget, name="webchat-widget"),
     r("webchat/messages", integ.webchat_messages, "webchat-messages"),
     r("reply-templates", inbox.reply_templates, "reply-templates"),
     # automations

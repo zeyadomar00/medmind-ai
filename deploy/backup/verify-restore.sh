@@ -51,4 +51,11 @@ else
 fi
 psql -X -q -d postgres -c "drop database if exists $SCRATCH"
 echo "verify: restore OK in ${took}s"
+owner="$(sed -n 's/^customer=//p' "$base.meta" 2>/dev/null || true)"
+if [ -n "${MEDMIND_CUSTOMER:-}" ] && [ -n "$owner" ] && [ "$owner" != "$MEDMIND_CUSTOMER" ]; then
+  echo "verify: WARNING this backup is labelled for customer '$owner', not '$MEDMIND_CUSTOMER'"; status=5
+fi
+# Recorded for /system/status ("last recovery test") and the deployment register
+result=ok; [ $status -eq 0 ] || result="warning-$status"
+printf 'at=%s\nfile=%s\nresult=%s\nseconds=%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$(basename "$file")" "$result" "$took" > "$BACKUP_DIR/.last-verify"
 exit $status

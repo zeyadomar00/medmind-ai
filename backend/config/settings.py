@@ -233,6 +233,9 @@ INTEGRATIONS = {
 }
 # Public HTTPS address of this backend — used for webhook signatures (Twilio) and status callbacks
 PUBLIC_BASE_URL = _env("MEDMIND_PUBLIC_BASE_URL").rstrip("/")
+# Website live chat: the clinic's own website origins allowed to embed the widget (CORS on /webchat/* only).
+# Exact origins, comma-separated, e.g. "https://www.niledental.com,https://niledental.com". Empty = same origin only.
+WEBCHAT_ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in _env("MEDMIND_WEBCHAT_ORIGINS").split(",") if o.strip()]
 # Branch that receives conversations from unknown contacts (default: first branch)
 INBOUND_BRANCH_ID = _env("MEDMIND_INBOUND_BRANCH_ID")
 # Channels without credentials: simulate delivery (development/demo) or refuse to send (production)
@@ -259,6 +262,12 @@ LOG_LEVEL = os.environ.get("DJANGO_LOG_LEVEL", "INFO")
 LOG_FORMAT = os.environ.get("DJANGO_LOG_FORMAT", "plain")
 # Release label shown in health checks, logs and alerts (set by the deploy, e.g. the git commit)
 RELEASE = os.environ.get("MEDMIND_RELEASE", "dev")[:40]
+# Dedicated-deployment identity (docs 24): one customer (clinic or clinic group) per deployment.
+# A short slug assigned by QNT, e.g. "nile-dental". Labels alerts, backups and the deployment register;
+# never shown to anonymous callers. Required in production (preflight blocks without it).
+CUSTOMER = os.environ.get("MEDMIND_CUSTOMER", "").strip().lower()
+CUSTOMER_SLUG_RE = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+EMAIL_SUBJECT_PREFIX = f"[MedMind {CUSTOMER or 'dev'}] "
 # Alerts: "Name <email>,Name2 <email2>" or plain e-mails. Server errors and failing health checks are e-mailed here.
 ADMINS = [(a.split("<")[0].strip() or a.strip(), a.split("<")[-1].rstrip(">").strip()) for a in os.environ.get("MEDMIND_ADMINS", "").split(",") if a.strip()]
 SERVER_EMAIL = os.environ.get("DJANGO_SERVER_EMAIL", os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "medmind@localhost"))

@@ -10,8 +10,15 @@
 | **Credentials** | passwords, tokens, keys, `DATABASE_URL` | secret store / `deploy/secrets` only; never in git, logs, chat or e-mail |
 | **Operational** | counts, error codes, ids, health status | may be logged |
 
+## 1a. Deployment model
+MedMind AI is installed as a **dedicated deployment for each customer** (clinic or clinic group). QNT TECH develops and maintains the software (docs 24–25).
+- Each customer's data lives only in that customer's database, file storage and backups, under its own credentials and encryption password.
+- No system holds data of more than one customer, and no report or dashboard combines customers.
+- QNT keeps a deployment register with names, versions and dates only: no patient data, no credentials.
+- Hosting is either QNT-managed (QNT is then a processor that also hosts), the customer's own cloud, or the customer's premises (QNT is then a processor through maintenance access only). The DPA (§8) names which applies.
+
 ## 2. Access
-- Production access is limited to named operators ([names]) through SSH keys. No shared accounts. Access is reviewed quarterly.
+- Production access is limited to named QNT operators ([names]) through personal SSH keys, **per customer host**. No shared accounts and no key used for several customers' hosts unless the DPA allows it. Access is reviewed quarterly.
 - Clinic data is reached through the application, never by browsing the database. The two exceptions are a recovery or a support case the clinic approved in writing; both are recorded in the incident or support log.
 - Inside the app, the rules are enforced in code: roles and branch scoping (doc 07), with every sensitive action in the audit log (doc 10).
 
@@ -22,11 +29,11 @@
 
 ## 4. Environments
 - **Development and CI:** demo or synthetic data only (`seed_demo`). Never copy production data to a laptop.
-- **Pilot:** a separate deployment, database and secrets. It uses test data until the go/no-go in doc 20 approves real data.
+- **Pilot:** a separate deployment (customer slug `<slug>-pilot`), database and secrets. It uses test data until the go/no-go in doc 20 approves real data.
 - **Production:** `MEDMIND_ALLOW_DEMO_DATA=0`. Demo reset is disabled there.
 
 ## 5. Backups
-Backups run daily and are encrypted when copied offsite. Retention is 14 daily, 8 weekly and 12 monthly copies. A restore is tested monthly (doc 18). Backups are deleted when a clinic leaves, once the retention window ends.
+Backups run daily, per customer, labelled with the customer they belong to, and are encrypted when copied offsite (one repository and password per customer). A backup is never restored into another customer's deployment; the restore script refuses it. Retention is 14 daily, 8 weekly and 12 monthly copies. A restore is tested monthly (doc 18). Backups are deleted when a clinic leaves, once the retention window ends.
 
 ## 6. Third parties (processors)
 | Processor | Data | Location | Required |
@@ -40,7 +47,7 @@ Backups run daily and are encrypted when copied offsite. Retention is 14 daily, 
 ## 7. Breach handling
 Follow `INCIDENT_RESPONSE.md`. Notify the PDPC and affected people within the deadlines in the Executive Regulations. The clinic is the controller, so the operator informs the clinic **immediately** (target: within 24 hours of discovery).
 
-## 8. DPA outline (operator ↔ clinic)
+## 8. DPA outline (QNT TECH ↔ clinic)
 The DPA covers:
 - subject matter, duration, nature and purpose;
 - data categories, including health data;
@@ -52,7 +59,9 @@ The DPA covers:
 - breach notification;
 - deletion or return at the end;
 - audit rights;
-- the transfer mechanism.
+- the transfer mechanism;
+- the hosting option (QNT-managed, customer cloud, or on-premise) and, for the last two, the scope of QNT's remote maintenance access;
+- dedicated deployment: no co-mingling with other customers' data.
 
 ## 9. Regulatory checklist before real patient data
 - [ ] Lawyer review of these documents, the privacy notice and the consent wording (Arabic and English).

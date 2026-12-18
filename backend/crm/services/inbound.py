@@ -73,6 +73,15 @@ def find_or_open_conversation(msg: InboundMessage) -> m.Conversation:
     )
 
 
+OPT_OUT_WORDS = {"stop", "unsubscribe", "stop messages", "ستوب", "الغاء", "إلغاء", "الغاء الاشتراك", "إلغاء الاشتراك", "وقف", "وقف الرسائل", "مش عايز رسايل", "مش عايز رسائل"}
+
+
+def is_opt_out(text: str | None) -> bool:
+    """The whole message is an opt-out keyword (not a sentence that merely contains one, e.g. 'cancel my appointment')."""
+    t = " ".join((text or "").strip().lower().replace("ـ", "").split()).strip(" .!؟?")
+    return t in OPT_OUT_WORDS
+
+
 def handle(msg: InboundMessage) -> m.Message | None:
     """Store one inbound message. Returns None for a duplicate."""
     if not msg.external_id or m.Message.objects.filter(external_id=msg.external_id).exists():
@@ -94,6 +103,12 @@ def handle(msg: InboundMessage) -> m.Message | None:
             c.state = "waiting_staff"
             if msg.contact_name and not c.contact_name:
                 c.contact_name = msg.contact_name[:120]
+            if c.patient_id and is_opt_out(msg.text) and not c.patient.marketing_opt_out:
+                c.patient.marketing_opt_out, c.patient.marketing_opt_out_at = True, now
+                c.patient.save(update_fields=["marketing_opt_out", "marketing_opt_out_at"])
+                m.Message.objects.create(conversation=c, direction="out", kind="note", author="staff", sent_at=now,
+                                         body="Marketing opt-out recorded automatically (patient asked to stop). Campaigns will skip this patient. / "
+                                              "تم تسجيل رفض الرسائل التسويقية تلقائياً بناءً على طلب المريض.")
             # Priority detection (rules, deterministic): never lowers a priority staff set
             detected = assistant.priority_for_text(msg.text or "")
             order = ["low", "medium", "high", "urgent"]

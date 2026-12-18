@@ -7,6 +7,7 @@
 # Output in /backups (a volume; copy it off the server with the offsite step in docs 18):
 #   db-YYYYmmdd-HHMM.dump        pg_dump custom format (compressed, restorable table by table)
 #   db-YYYYmmdd-HHMM.counts      row counts of key tables at backup time (used by verify-restore.sh)
+#   db-YYYYmmdd-HHMM.meta        which customer deployment and database this backup belongs to (restore.sh checks it)
 #   media-YYYYmmdd-HHMM.tar.gz   uploaded files (MEDIA volume)
 #   *.sha256                     checksums
 # Retention: daily for BACKUP_KEEP_DAYS, plus the Friday backup for BACKUP_KEEP_WEEKS weeks
@@ -14,6 +15,7 @@
 set -eu
 
 : "${PGHOST:=db}" "${PGUSER:?PGUSER missing}" "${PGDATABASE:?PGDATABASE missing}"
+: "${MEDMIND_CUSTOMER:?MEDMIND_CUSTOMER missing (every backup is labelled with its customer)}"
 : "${BACKUP_DIR:=/backups}" "${MEDIA_DIR:=/media}" "${BACKUP_HOUR:=2}"
 : "${BACKUP_KEEP_DAYS:=14}" "${BACKUP_KEEP_WEEKS:=8}" "${BACKUP_KEEP_MONTHS:=12}"
 export PGHOST PGUSER PGDATABASE TZ="${TZ:-Africa/Cairo}"
@@ -41,11 +43,12 @@ counts() {
 run_once() {
   stamp="$(date +%Y%m%d-%H%M)"
   tmp="$BACKUP_DIR/.db-$stamp.dump.partial"
-  log "starting $stamp"
+  log "starting $stamp (customer $MEDMIND_CUSTOMER)"
   if ! counts > "$BACKUP_DIR/.db-$stamp.counts.partial"; then
     rm -f "$BACKUP_DIR/.db-$stamp.counts.partial"; log "database not ready (no schema yet?) — skipped"; return 1
   fi
   mv "$BACKUP_DIR/.db-$stamp.counts.partial" "$BACKUP_DIR/db-$stamp.counts"
+  printf 'customer=%s\ndatabase=%s\ncreated=%s\n' "$MEDMIND_CUSTOMER" "$PGDATABASE" "$(date '+%Y-%m-%dT%H:%M:%S%z')" > "$BACKUP_DIR/db-$stamp.meta"
   pg_dump --format=custom --compress=6 --no-owner --no-privileges --file="$tmp"
   pg_restore --list "$tmp" > /dev/null        # the archive must be readable
   mv "$tmp" "$BACKUP_DIR/db-$stamp.dump"      # only complete dumps get the final name

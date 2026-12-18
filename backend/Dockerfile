@@ -15,10 +15,16 @@ ENV PATH="/venv/bin:$PATH" \
     DJANGO_STATIC_ROOT=/app/staticfiles \
     DJANGO_MEDIA_ROOT=/data/media \
     TZ=Africa/Cairo
+# Debian security updates for the base image's packages (glibc, openssl, …)
+RUN apt-get update && apt-get -y upgrade --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Unprivileged user; the app code is read-only for it
 RUN groupadd --system --gid 10001 medmind && useradd --system --uid 10001 --gid medmind --home /app --shell /usr/sbin/nologin medmind \
  && mkdir -p /data/media /app/staticfiles /app/staticfiles-shared && chown -R medmind:medmind /data /app/staticfiles /app/staticfiles-shared
 COPY --from=build /venv /venv
+# The app never installs packages at runtime: remove pip/ensurepip (their vendored libraries carry CVEs)
+RUN rm -rf /venv/lib/python3.13/site-packages/pip /venv/lib/python3.13/site-packages/pip-* /venv/bin/pip* \
+           /usr/local/lib/python3.13/site-packages/pip /usr/local/lib/python3.13/site-packages/pip-* /usr/local/bin/pip* \
+           /usr/local/lib/python3.13/ensurepip
 WORKDIR /app
 COPY --chown=root:root . .
 COPY --chown=root:root --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

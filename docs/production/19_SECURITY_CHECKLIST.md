@@ -36,11 +36,24 @@
 | Django admin `/admin/` reachable publicly (staff with `is_staff` only, same lockout rules) | ⚠️ | Optional: restrict it to office or VPN IPs in the Caddyfile (`@admin remote_ip …`) |
 | Browser error reports accepted without sign-in (rate-limited, truncated, no storage beyond logs) | ⚠️ | Needed to capture errors on the login page |
 
+## Customer isolation (dedicated deployments, docs 24–27)
+| Item | Status | Evidence |
+| --- | --- | --- |
+| One database, storage, secret set and backup set per customer; no tenant columns, no shared services holding patient data | ✅ | `test_dedicated.SingleCustomerSchemaTests`; doc 25 ADR-001/002 |
+| Fresh secrets per customer; a host can't be set up twice | ✅ | `new-customer.sh`; `deploy/tests/test-scripts.sh` |
+| Deployment identity required (`MEDMIND_CUSTOMER`) by compose, deploy.sh and preflight | ✅ | tests + compose refuses to start without it |
+| Backups labelled per customer; restore refuses another customer's backup; offsite refuses a repository of another customer | ✅ | `deploy/tests/test-scripts.sh` (exit 4 on foreign restore) |
+| Deploy secrets per customer (one GitHub environment per customer); workflow inputs validated, not interpolated into shell | ✅ | `deploy.yml` |
+| No application source on customer hosts (registry mode) | 🟡 | `release.yml` + `make-bundle.sh`; needs the GitHub organisation and private registry |
+| No demo data or demo UI in customer deployments | ✅ | `ALLOW_DEMO_DATA=0` + preflight + `/app/config/` gate (F1) |
+| No hardcoded clinic identity in code | ✅ | F2 + source-scan test |
+| CSRF required on the **anonymous** auth endpoints too (login, password reset, reset confirm): blocks login CSRF. Found and fixed during the 2026-12-18 validation | ✅ | `CsrfAlwaysSessionAuth`; `test_dedicated.AnonymousAuthCsrfTests`; browser check: 403 without token, 200 with |
+
 ## Process
 | Item | Status |
 | --- | --- |
 | Protected `main` branch, required CI checks and reviews | ⏳ needs the GitHub repository (doc 16 §5) |
-| Deploys only by the manual, approved workflow | ✅ `deploy.yml` (`workflow_dispatch` plus environment reviewers); nothing runs on push |
+| Deploys only by the manual, approved workflow | ✅ `deploy.yml` (`workflow_dispatch`, one environment per customer with reviewers); nothing deploys on push or tag (`release.yml` only builds) |
 | Incident response procedure | ✅ `docs/legal/INCIDENT_RESPONSE.md` |
 | Access review: operators and clinic staff, quarterly | ⏳ calendar entry |
 | Penetration test / external security review before production | ⏳ recommended before onboarding more than one clinic |

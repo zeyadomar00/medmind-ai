@@ -5,10 +5,11 @@ One clinic, limited users, a separate environment, **test data only** until the 
 ## 1. Pilot environment (separate from everything else)
 | | Pilot |
 | --- | --- |
-| Server | its own VPS (doc 16, option A). Never shared with demo or production |
+| Server | its own VPS (doc 16, option A). Never shared with demo, production or **any other customer** |
+| Customer slug | e.g. `nile-dental-pilot`, set by `deploy/scripts/new-customer.sh` (doc 16 §3). Separate secrets, database and backup repository from the later production deployment |
 | Domain | e.g. `pilot.<your-domain>` |
 | Database | its own PostgreSQL volume, its own secrets |
-| Release | `MEDMIND_RELEASE=pilot-<tag>`; deploy only through the approved `Deploy` workflow with environment **pilot** |
+| Release | release tags only; deploy through the approved `Deploy` workflow with customer `<slug>-pilot` (its own GitHub environment) |
 | Demo data | **off** (`ALLOW_DEMO_DATA=0`); the demo seed refuses to run |
 | Channels | off until the clinic's own WhatsApp number is verified (`MEDMIND_INTEGRATIONS` empty). The AI receptionist uses the `rules` provider unless an AI provider is approved |
 
@@ -20,7 +21,9 @@ One clinic, limited users, a separate environment, **test data only** until the 
 - [ ] External uptime monitor on `/api/v1/health/ready/` (doc 17 §2).
 - [ ] Offsite backup bucket set up and the first `offsite.sh` run completed (doc 18 §4). **Or** a written acceptance that the pilot runs without one, on test data only.
 - [ ] `verify-restore.sh` passed on the server.
-- [ ] Branch protection on `main` and environment reviewers for `pilot` (doc 16 §5).
+- [ ] Branch protection on `main`; GitHub environment `<slug>-pilot` with reviewers and that host's secrets only (doc 16 §5).
+- [ ] Demo UI absent: `https://<domain>/api/v1/app/config/` returns `{"demo": false}`, and the sign-in page shows no demo accounts.
+- [ ] Deployment register line added (`deploy/scripts/register-entry.sh`).
 
 ## 3. Clinic setup
 ```sh

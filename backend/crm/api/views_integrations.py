@@ -174,27 +174,60 @@ def _webchat_conv(token: str) -> m.Conversation:
     return m.Conversation.objects.get(id=conv_id, channel="website")
 
 
+def _cors(request, response):
+    """Allow the clinic's own website (MEDMIND_WEBCHAT_ORIGINS) to call the chat API. No cookies are involved."""
+    origin = request.headers.get("Origin", "")
+    if origin and origin in settings.WEBCHAT_ALLOWED_ORIGINS:
+        response["Access-Control-Allow-Origin"] = origin
+        response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response["Access-Control-Allow-Headers"] = "Content-Type"
+        response["Access-Control-Max-Age"] = "600"
+        response["Vary"] = "Origin"
+    return response
+
+
 def _public(view):
-    """Public JSON endpoint: no session, CSRF-exempt (token in the body), rate-limited per IP."""
+    """Public JSON endpoint: no session, CSRF-exempt (token in the body), rate-limited per IP, CORS for allowed origins."""
 
     @csrf_exempt
     def wrapped(request, *a, **kw):
+        if request.method == "OPTIONS":  # CORS preflight
+            return _cors(request, HttpResponse(status=204))
         if not _rate_ok(request, "webchat", 30):
-            return JsonResponse({"code": "throttled"}, status=429)
+            return _cors(request, JsonResponse({"code": "throttled"}, status=429))
         try:
             data = json.loads(request.body or b"{}") if request.method == "POST" else request.GET
-            return view(request, data, *a, **kw)
+            if not hasattr(data, "get"):
+                raise ValueError("not an object")
+            return _cors(request, view(request, data, *a, **kw))
         except ApiError as e:
-            return JsonResponse({"code": e.code, "detail": e.message}, status=e.http_status)
+            return _cors(request, JsonResponse({"code": e.code, "detail": e.message}, status=e.http_status))
         except m.Conversation.DoesNotExist:
-            return JsonResponse({"code": "not_found"}, status=404)
+            return _cors(request, JsonResponse({"code": "not_found"}, status=404))
         except ValueError:
-            return JsonResponse({"code": "invalid_json"}, status=400)
+            return _cors(request, JsonResponse({"code": "invalid_json"}, status=400))
 
     return wrapped
 
 
-@require_http_methods(["POST"])
+_WIDGET_JS = None
+
+
+@require_http_methods(["GET"])
+def webchat_widget(request):
+    """The embeddable chat widget (static JS, no dependencies). Loaded by <script> on the clinic's website."""
+    global _WIDGET_JS
+    if _WIDGET_JS is None:
+        from pathlib import Path
+
+        _WIDGET_JS = (Path(__file__).resolve().parent.parent / "webchat_widget.js").read_text(encoding="utf-8")
+    resp = HttpResponse(_WIDGET_JS, content_type="application/javascript; charset=utf-8")
+    resp["Cache-Control"] = "public, max-age=3600"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@require_http_methods(["POST", "OPTIONS"])
 @_public
 def webchat_start(request, data):
     name = str(data.get("name") or "")[:120]
@@ -204,7 +237,7 @@ def webchat_start(request, data):
     return JsonResponse({"token": signing.dumps(c.id, salt=WEBCHAT_SALT)}, status=201)
 
 
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["GET", "POST", "OPTIONS"])
 @_public
 def webchat_messages(request, data):
     c = _webchat_conv(data.get("token"))

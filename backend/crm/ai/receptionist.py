@@ -233,12 +233,25 @@ def _faq_answer(c: m.Conversation, lang: str) -> str:
     return ""
 
 
+_ARABIC_LETTER = re.compile(r"[\u0600-\u06FF]")
+_LATIN_LETTER = re.compile(r"[A-Za-z]")
+
+
+def message_language(text: str, fallback: str | None) -> str:
+    """Reply in the language the contact just wrote in (patients switch); no letters → the conversation's language."""
+    if _ARABIC_LETTER.search(text or ""):
+        return "ar"
+    if _LATIN_LETTER.search(text or ""):
+        return "en"
+    return fallback if fallback in ("ar", "en") else "ar"
+
+
 def suggest(c: m.Conversation, *, staff=None) -> m.AiSuggestion | None:
     """Create a pending suggestion for the latest inbound message (supersedes older pending ones)."""
     last = c.messages.filter(direction="in", kind="message").order_by("-sent_at").first()
     if not last:
         return None
-    lang = c.language if c.language in ("ar", "en") else "ar"
+    lang = message_language(last.body, c.language)
     today = timezone.localdate()
     info = understand(last.body, today)
     flags: list[str] = []

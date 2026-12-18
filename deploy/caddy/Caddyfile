@@ -16,6 +16,10 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "same-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# No framing, no plugins, forms post only to this site, <base> pinned. (Scripts are not restricted here:
+		# Next.js needs inline bootstrap scripts; a nonce-based script policy is a later hardening step.)
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 		-X-Powered-By
 	}

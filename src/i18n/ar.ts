@@ -485,7 +485,7 @@ export const ar: Dictionary = {
       noRating: "لسه ماتقيّمش",
       none: "مفيش مواعيد",
       tabs: { overview: "نظرة عامة", timeline: "السجل الزمني", conversations: "المحادثات", appointments: "المواعيد", tasks: "المهام", notes: "الملاحظات", documents: "المستندات" },
-      details: { title: "بيانات المريض", phone: "الموبايل", email: "الإيميل", city: "المنطقة", gender: "النوع", birthDate: "تاريخ الميلاد", branch: "الفرع", owner: "المسؤول", source: "المصدر", lead: "العميل الأصلي", viewLead: "عرض العميل", created: "تاريخ التسجيل", tags: "الوسوم" },
+      details: { title: "بيانات المريض", phone: "الموبايل", email: "الإيميل", city: "المنطقة", gender: "النوع", birthDate: "تاريخ الميلاد", branch: "الفرع", owner: "المسؤول", source: "المصدر", lead: "العميل الأصلي", viewLead: "عرض العميل", created: "تاريخ التسجيل", tags: "الوسوم", marketing: "الرسائل التسويقية", marketingAllowed: "مسموح", marketingOptedOut: "رافض", marketingSaved: "تم حفظ تفضيل الرسائل التسويقية" },
       openTasks: "مهام مفتوحة",
       recentActivity: "آخر نشاط",
       upcoming: "المواعيد الجاية",

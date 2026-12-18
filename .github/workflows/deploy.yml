@@ -1,57 +1,84 @@
-# MedMind AI — deployment. Never runs by itself: started by hand, for a tagged release,
-# and held until a required reviewer approves the "production" (or "pilot") environment.
+# MedMind AI — deploy ONE release to ONE customer's dedicated deployment (docs 24 §7).
+# Never runs by itself: started by hand, for a tagged release that passed CI, and held until a
+# required QNT reviewer approves the customer's GitHub environment.
 #
-# One-time setup in GitHub (Settings → Environments): create "pilot" and "production",
-# add required reviewers, restrict them to protected branches/tags, and add the secrets
-# DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_PATH.
+# One GitHub environment per customer deployment, named exactly like its slug
+# (e.g. "nile-dental", "nile-dental-pilot"). Each environment has required reviewers, is restricted to
+# protected branches/tags, and holds THAT customer's secrets only:
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_PATH
+# and the variable DEPLOY_MODE:
+#   registry  (default) the host pulls the images built by release.yml; this job ships the small
+#             deploy bundle (compose file + deploy scripts), never the source code
+#   source    the host has a git checkout and builds images itself (QNT-managed hosts only)
 name: Deploy
 
 on:
   workflow_dispatch:
     inputs:
-      environment:
-        description: Target environment
-        type: choice
-        options: [pilot, production]
+      customer:
+        description: Customer deployment = GitHub environment name (slug, e.g. nile-dental or nile-dental-pilot)
         required: true
       release:
-        description: Git tag to deploy (e.g. v1.0.0) — must already have passed CI
+        description: Release tag (e.g. v1.4.2). Must be on main and have passed CI
         required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ inputs.environment }}
+  group: deploy-${{ inputs.customer }}
   cancel-in-progress: false
 
 jobs:
   verify:
-    name: Release passed CI
+    name: Inputs and release are valid
     runs-on: ubuntu-latest
+    env:
+      CUSTOMER: ${{ inputs.customer }}
+      RELEASE: ${{ inputs.release }}
     steps:
+      - name: Customer slug and tag format
+        # inputs are passed through env, never interpolated into the script (no shell injection)
+        run: |
+          echo "$CUSTOMER" | grep -Eqx '[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?' || { echo "customer must be a slug"; exit 1; }
+          echo "$RELEASE" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' || { echo "release must be a version tag like v1.4.2"; exit 1; }
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release }}
           fetch-depth: 0
       - name: Release is a tag on the protected branch
         run: |
-          git tag --points-at HEAD | grep -qx "${{ inputs.release }}" || { echo "Not a tag"; exit 1; }
+          git tag --points-at HEAD | grep -qx "$RELEASE" || { echo "Not a tag"; exit 1; }
           git branch -r --contains HEAD | grep -qE "origin/(main|master)$" || { echo "Tag is not on the main branch"; exit 1; }
 
   deploy:
-    name: Deploy ${{ inputs.release }} to ${{ inputs.environment }}
+    name: Deploy ${{ inputs.release }} to ${{ inputs.customer }}
     needs: verify
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}   # required reviewers approve here
+    environment: ${{ inputs.customer }}   # that customer's secrets + required reviewers approve here
     timeout-minutes: 30
+    env:
+      RELEASE: ${{ inputs.release }}
+      MODE: ${{ vars.DEPLOY_MODE || 'registry' }}
+      TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release }}
       - name: Configure SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-      - name: Run the deploy script on the server
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+      - name: Ship the deploy bundle (registry mode)
+        if: env.MODE == 'registry'
         run: |
-          ssh "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "cd '${{ secrets.DEPLOY_PATH }}' && ./deploy/scripts/deploy.sh '${{ inputs.release }}'"
+          sh deploy/scripts/make-bundle.sh "$RELEASE"
+          scp "dist/medmind-deploy-$RELEASE.tar.gz" "$TARGET:$DEPLOY_PATH/"
+          ssh "$TARGET" "cd '$DEPLOY_PATH' && tar -xzf 'medmind-deploy-$RELEASE.tar.gz' && rm 'medmind-deploy-$RELEASE.tar.gz'"
+      - name: Run the deploy script on the customer's host
+        run: ssh "$TARGET" "cd '$DEPLOY_PATH' && ./deploy/scripts/deploy.sh '$RELEASE'"

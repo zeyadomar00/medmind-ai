@@ -1,6 +1,6 @@
 "use client";
 
-import { useClinicSettings } from "@/hooks/use-clinic-settings";
+import { useClinicName, useClinicSettings } from "@/hooks/use-clinic-settings";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
@@ -547,6 +547,7 @@ const Composer = React.forwardRef<ComposerHandle, { c: ConversationSummary; onSe
   const send = useSendMessage();
   const dismiss = useDismissAiDraft();
   const { data: templates } = useReplyTemplates();
+  const clinicName = useClinicName();
   const saved = drafts.get(c.id);
   const [text, setText] = React.useState(saved?.text ?? "");
   const [mode, setMode] = React.useState<"reply" | "note">(saved?.mode ?? "reply");
@@ -593,7 +594,7 @@ const Composer = React.forwardRef<ComposerHandle, { c: ConversationSummary; onSe
   const insertTemplate = (id: string) => {
     const tpl = templates?.find((x) => x.id === id);
     if (!tpl) return;
-    const fill = (s: string, lg: "en" | "ar") => s.replaceAll("{first}", first[lg]).replaceAll("{clinic}", lg === "ar" ? "مركز القاهرة الطبي" : "Cairo Medical Center");
+    const fill = (s: string, lg: "en" | "ar") => s.replaceAll("{first}", first[lg]).replaceAll("{clinic}", clinicName[lg]);
     const pair = { en: fill(tpl.body.en, "en"), ar: fill(tpl.body.ar, "ar") };
     setDraft(pair[c.language], { ai: pair, aiAssisted: false, lang: c.language });
     setTplOpen(false);
@@ -750,7 +751,7 @@ const Composer = React.forwardRef<ComposerHandle, { c: ConversationSummary; onSe
                         <button key={tpl.id} onClick={() => insertTemplate(tpl.id)} className="block w-full rounded-md px-2.5 py-2 text-start hover:bg-accent">
                           <div className="text-[12.5px] font-semibold">{l(tpl.title)}</div>
                           <div className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground" dir="auto">
-                            {tpl.body[c.language].replaceAll("{first}", first[c.language]).replaceAll("{clinic}", c.language === "ar" ? "مركز القاهرة الطبي" : "Cairo Medical Center")}
+                            {tpl.body[c.language].replaceAll("{first}", first[c.language]).replaceAll("{clinic}", clinicName[c.language])}
                           </div>
                         </button>
                       ))}

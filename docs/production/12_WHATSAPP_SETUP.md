@@ -2,6 +2,8 @@
 
 _Official WhatsApp Business Platform (Cloud API) only. No unofficial libraries or WhatsApp-Web automation; those break WhatsApp's terms and get numbers banned._
 
+> **Deployment model (2026-12-18):** MedMind AI is sold as a **dedicated deployment per customer** (clinic or clinic group), not SaaS. See docs 24–27. Everything below is done **once per customer**, with the clinic's own Meta Business Portfolio, app, WhatsApp Business Account and number. The webhook URL is that customer's deployment domain, and the tokens go only into that deployment's `production.env` (ADR-005).
+
 ## 1. Accounts (clinic owner does this)
 
 1. **Meta Business Portfolio** at business.facebook.com, then complete **business verification** (commercial register / tax card). Without verification, Meta limits how many people you can message.

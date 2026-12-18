@@ -1,5 +1,7 @@
 # 02 — Architecture Review
 
+> **Deployment model (2026-12-18):** MedMind AI is sold as a **dedicated deployment per customer** (clinic or clinic group), not SaaS. See docs 24–27. The "one database = one clinic" design reviewed here is the final architecture (ADR-002).
+
 ## Current status
 
 The architecture is **sound for a demo and a good base for production**. The key design decision — one API facade with two interchangeable backends — is consistently applied and should be kept. The main production gaps are data-layer scale (SQLite, client-side analytics), duplicated business logic between the TS mock and Django, and missing operational plumbing (CI, deployment, background jobs).

@@ -413,12 +413,6 @@ function TaskDetailDialog({ task, onClose }: { task: TaskItem | null; onClose: (
   const owner = staffById.get(task.assignedTo);
   const href = relatedHref(task);
 
-  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="flex items-center gap-3 py-2.5 text-[13px]">
-      <div className="w-28 shrink-0 text-muted-foreground">{label}</div>
-      <div className="min-w-0 flex-1 font-medium">{children}</div>
-    </div>
-  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -434,7 +428,7 @@ function TaskDetailDialog({ task, onClose }: { task: TaskItem | null; onClose: (
             <Badge tone="outline">{t(`taskCategory.${task.category}`)}</Badge>
           </div>
           <div className="divide-y divide-border">
-            <Row label={t("tasks.detail.related")}>
+            <TaskDetailRow label={t("tasks.detail.related")}>
               {task.subject ? (
                 href ? (
                   <Link href={href} onClick={onClose} className="inline-flex items-center gap-2 hover:underline">
@@ -447,8 +441,8 @@ function TaskDetailDialog({ task, onClose }: { task: TaskItem | null; onClose: (
               ) : (
                 <span className="font-normal text-subtle-foreground">{t("tasks.detail.none")}</span>
               )}
-            </Row>
-            <Row label={t("tasks.columns.assignee")}>
+            </TaskDetailRow>
+            <TaskDetailRow label={t("tasks.columns.assignee")}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="inline-flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-accent">
@@ -467,19 +461,19 @@ function TaskDetailDialog({ task, onClose }: { task: TaskItem | null; onClose: (
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </Row>
-            <Row label={t("tasks.detail.due")}>
+            </TaskDetailRow>
+            <TaskDetailRow label={t("tasks.detail.due")}>
               <span className={cn("tabular", task.overdue && "text-danger")}>
                 {fmt.dateTime(task.dueAt)} · {fmt.relative(task.dueAt)}
               </span>
-            </Row>
-            <Row label={t("tasks.detail.created")}>
+            </TaskDetailRow>
+            <TaskDetailRow label={t("tasks.detail.created")}>
               <span className="font-normal tabular">{fmt.dateTime(task.createdAt)}</span>
-            </Row>
+            </TaskDetailRow>
             {done && task.completedAt && (
-              <Row label={t("tasks.detail.completed")}>
+              <TaskDetailRow label={t("tasks.detail.completed")}>
                 <span className="font-normal tabular">{fmt.dateTime(task.completedAt)}</span>
-              </Row>
+              </TaskDetailRow>
             )}
           </div>
         </DialogBody>
@@ -499,5 +493,15 @@ function TaskDetailDialog({ task, onClose }: { task: TaskItem | null; onClose: (
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Label/value row (module level so React keeps it mounted between renders). */
+function TaskDetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 py-2.5 text-[13px]">
+      <div className="w-28 shrink-0 text-muted-foreground">{label}</div>
+      <div className="min-w-0 flex-1 font-medium">{children}</div>
+    </div>
   );
 }

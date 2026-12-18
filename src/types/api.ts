@@ -246,6 +246,7 @@ export interface PatientInput {
   branchId: ID;
   assignedTo: ID | null;
   tags: string[];
+  marketingOptOut?: boolean;
 }
 
 export interface TaskInput {

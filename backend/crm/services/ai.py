@@ -4,11 +4,20 @@ Inbox AI assist — rule-based and deterministic (same rules as the frontend moc
 Nothing here sends a message: drafts go back to the composer for staff approval.
 The AI receptionist (crm/ai/receptionist.py) uses real availability and the model when enabled.
 """
+import copy
 import re
+from collections import Counter
 
 from .. import models as m
+from . import clinic_settings
 
-CLINIC_NAME = {"en": "Cairo Medical Center", "ar": "مركز القاهرة الطبي"}
+# Used until the owner fills Settings → Clinic profile (bootstrap_clinic sets it on install).
+# Nothing about a specific clinic is hardcoded: every deployment speaks with its own name, branches and hours.
+UNNAMED_CLINIC = {"en": "our clinic", "ar": "العيادة"}
+DAY_NAMES = {
+    "en": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    "ar": ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"],
+}
 
 INTENTS = [
     ("urgent", re.compile(r"pain|hurt|urgent|emergency|severe|bleed|swell|وجع|ألم|طوارئ|ورم", re.I)),
@@ -43,7 +52,8 @@ REPLIES = {
 TEMPLATES = [
     {"id": "greeting", "title": {"en": "Greeting", "ar": "ترحيب"}, "body": {"en": "Hi {first}, welcome to {clinic}! How can we help you today?", "ar": "أهلاً يا {first}، أهلاً بيك في {clinic}! نقدر نساعدك إزاي؟"}},
     {"id": "treatment_info", "title": {"en": "Treatment overview", "ar": "نبذة عن العلاج"}, "body": {"en": "Here's an overview of the treatment, {first}. The doctor will confirm your plan and the number of sessions at the consultation — would you like me to book one?", "ar": "دي نبذة عن العلاج يا {first}. الدكتور هيحدد الخطة وعدد الجلسات في الكشف — تحب أحجزلك ميعاد؟"}},
-    {"id": "branches", "title": {"en": "Branches & hours", "ar": "الفروع والمواعيد"}, "body": {"en": "We're open every day 10 AM–10 PM (Fridays from 2 PM) in Nasr City, Maadi and Sheikh Zayed. Which branch is closest to you?", "ar": "إحنا فاتحين كل يوم من 10 الصبح لـ 10 بالليل (الجمعة من 2 الضهر) في مدينة نصر والمعادي والشيخ زايد. أنهي فرع أقرب ليك؟"}},
+    # Body is built per deployment from its branches and opening hours (see branches_and_hours)
+    {"id": "branches", "title": {"en": "Branches & hours", "ar": "الفروع والمواعيد"}, "body": {"en": "{branches_hours}", "ar": "{branches_hours}"}},
     {"id": "confirm", "title": {"en": "Confirm appointment", "ar": "تأكيد موعد"}, "body": {"en": "Hi {first}, just confirming your appointment tomorrow. Please reply YES to confirm or let us know if you need to change it.", "ar": "أهلاً يا {first}، بنأكد مع حضرتك ميعادك بكرة. ابعت \"تمام\" للتأكيد أو قولنا لو محتاج تغيّره."}},
     {"id": "reschedule", "title": {"en": "Reschedule", "ar": "تغيير الموعد"}, "body": {"en": "No problem, {first}. Which day and time would suit you better? We'll do our best to fit you in.", "ar": "ولا يهمك يا {first}. أنهي يوم وساعة يناسبوك أكتر؟ هنحاول نظبطلك."}},
     {"id": "post_visit", "title": {"en": "Post-visit check-in", "ar": "متابعة بعد الزيارة"}, "body": {"en": "Hi {first}, how are you feeling after your visit? Let us know if you have any questions.", "ar": "أهلاً يا {first}، طمنا عليك بعد الزيارة؟ لو عندك أي سؤال إحنا موجودين."}},
@@ -51,8 +61,91 @@ TEMPLATES = [
 ]
 
 
+def clinic_name() -> dict:
+    """This deployment's clinic name from Settings → Clinic profile (generic wording when unset)."""
+    name = (clinic_settings.resolved().get("profile") or {}).get("name") or {}
+    en, ar = (name.get("en") or "").strip(), (name.get("ar") or "").strip()
+    if not (en or ar):
+        return _demo_name() or dict(UNNAMED_CLINIC)
+    return {"en": en or ar, "ar": ar or en}
+
+
+def _demo_name() -> dict | None:
+    """Demo environments only (never a customer deployment): the demo clinic's name from the demo fixture data."""
+    from django.conf import settings
+
+    if not settings.ALLOW_DEMO_DATA:
+        return None
+    import json
+
+    from .seed import FIXTURE
+
+    try:
+        name = json.loads(FIXTURE.read_text(encoding="utf-8")).get("clinic", {}).get("name")
+    except (OSError, ValueError):
+        return None
+    return {"en": name["en"], "ar": name["ar"]} if name and name.get("en") else None
+
+
+def _hour(h: int, lang: str) -> str:
+    h = h % 24
+    if lang == "ar":
+        return f"{12 if h % 12 == 0 else h % 12} {'ص' if h < 12 else 'م'}"
+    return f"{12 if h % 12 == 0 else h % 12} {'AM' if h < 12 else 'PM'}"
+
+
+def _span(day: dict, lang: str) -> str:
+    return f"{_hour(day['from'], lang)}–{_hour(day['to'], lang)}"
+
+
+def hours_text(lang: str) -> str:
+    """Opening hours in one phrase, e.g. "every day 10 AM–10 PM (Friday 2 PM–10 PM)"."""
+    days = clinic_settings.resolved()["hours"]
+    open_days = [d for d in days if d["open"]]
+    if not open_days:
+        return "by appointment" if lang == "en" else "بالحجز المسبق"
+    main = Counter((d["from"], d["to"]) for d in open_days).most_common(1)[0][0]
+    names = DAY_NAMES[lang]
+    other = [f"{names[d['weekday']]} {_span(d, lang)}" for d in open_days if (d["from"], d["to"]) != main]
+    closed = [names[d["weekday"]] for d in days if not d["open"]]
+    if closed:
+        other.append(("closed " if lang == "en" else "مقفول ") + (", " if lang == "en" else "، ").join(closed))
+    base = ("every day " if lang == "en" else "كل يوم ") + _span({"from": main[0], "to": main[1]}, lang)
+    return base + (f" ({'; '.join(other)})" if lang == "en" else f" ({'؛ '.join(other)})") if other else base
+
+
+def branches_and_hours(lang: str) -> str:
+    """The "Branches & hours" reply, from this deployment's Branch table and opening hours."""
+    names = [b.name_en if lang == "en" else (b.name_ar or b.name_en) for b in m.Branch.objects.order_by("name_en")]
+    hours = hours_text(lang)
+    if lang == "en":
+        if not names:
+            return f"We're open {hours}. How can we help you?"
+        if len(names) == 1:
+            return f"We're open {hours} at our {names[0]} branch. How can we help you?"
+        return f"We're open {hours} at our branches: {', '.join(names[:-1])} and {names[-1]}. Which branch is closest to you?"
+    if not names:
+        return f"إحنا فاتحين {hours}. نقدر نساعدك إزاي؟"
+    if len(names) == 1:
+        return f"إحنا فاتحين {hours} في فرع {names[0]}. نقدر نساعدك إزاي؟"
+    return f"إحنا فاتحين {hours} في فروعنا: {'، '.join(names[:-1])} و{names[-1]}. أنهي فرع أقرب ليك؟"
+
+
+def reply_templates() -> list[dict]:
+    """Quick-reply templates for this deployment: {clinic} and branches/hours filled in, {first} left for the composer."""
+    name = clinic_name()
+    out = copy.deepcopy(TEMPLATES)
+    for tpl in out:
+        for lang in ("en", "ar"):
+            body = tpl["body"][lang]
+            if "{branches_hours}" in body:
+                body = body.replace("{branches_hours}", branches_and_hours(lang))
+            tpl["body"][lang] = body.replace("{clinic}", name[lang])
+    return out
+
+
 def _fill(text: str, first: str, lang: str) -> str:
-    return text.replace("{first}", first).replace("{clinic}", CLINIC_NAME[lang])
+    return text.replace("{first}", first).replace("{clinic}", clinic_name()[lang])
 
 
 def _first_names(c: m.Conversation) -> dict:

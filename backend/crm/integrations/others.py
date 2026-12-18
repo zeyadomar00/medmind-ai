@@ -79,7 +79,12 @@ class EmailAdapter(ChannelAdapter):
 
     def send_text(self, to: str, text: str, subject: str = "") -> SendResult:
         try:
-            msg = EmailMessage(subject=subject or settings.DEFAULT_FROM_EMAIL, body=text, to=[to])
+            if not subject:
+                from ..services.ai import clinic_name
+
+                n = clinic_name()
+                subject = n["ar"] if n["ar"] == n["en"] else f'{n["ar"]} | {n["en"]}'
+            msg = EmailMessage(subject=subject, body=text, to=[to])
             msg.send(fail_silently=False)
         except Exception as e:  # SMTP errors are usually temporary (connection, greylisting)
             raise ProviderError(f"smtp_{type(e).__name__}", retryable=True) from None

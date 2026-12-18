@@ -11,7 +11,7 @@ import * as api from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useReference } from "@/hooks/queries";
 import { cn } from "@/lib/utils";
-import { CLINIC } from "@/mock-data/seeds";
+import { useClinicName } from "@/hooks/use-clinic-settings";
 import { CAMPAIGN_TEMPLATES } from "@/mock-data/campaigns";
 import { emptyAudience } from "@/lib/mock-api/campaign-core";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,8 @@ const STATUSES: PatientStatus[] = ["new", "active", "vip", "inactive"];
 const SOURCES: LeadSource[] = ["whatsapp", "instagram", "facebook", "website", "google", "referral", "walk_in"];
 const SPECIALTIES: Specialty[] = ["dentistry", "dermatology", "orthopedics", "general"];
 
-const render = (text: string, first: string, lang: Locale) => text.replaceAll("{first_name}", first).replaceAll("{clinic}", CLINIC.name[lang]);
+/** Preview only: {clinic} is this deployment's clinic name from Settings → Clinic profile */
+const render = (text: string, first: string, lang: Locale, clinic: LocalizedText) => text.replaceAll("{first_name}", first).replaceAll("{clinic}", clinic[lang]);
 const smsParts = (text: string) => {
   const unicode = /[^\u0000-\u007f]/.test(text);
   const single = unicode ? 70 : 160;
@@ -98,6 +99,7 @@ interface Draft {
 
 function CampaignEditor({ initial }: { initial: CampaignItem | null }) {
   const { t, l, fmt, locale } = useI18n();
+  const clinicName = useClinicName();
   const router = useRouter();
   const { data: ref, currentUser } = useReference();
   const { data: allTags } = usePatientTags();
@@ -320,7 +322,7 @@ function CampaignEditor({ initial }: { initial: CampaignItem | null }) {
             <Textarea dir={lang === "ar" ? "rtl" : "ltr"} rows={5} value={body} onChange={(e) => patch({ message: { ...draft.message, [lang]: e.target.value } })} className="resize-y" />
             <div className="mt-1.5 flex gap-3 text-[11.5px] text-subtle-foreground tabular">
               <span>{t("campaigns.editor.chars", { n: fmt.number(body.length) })}</span>
-              {draft.channel === "sms" && <span>{t("campaigns.editor.smsParts", { n: fmt.number(smsParts(render(body, sampleFirst, lang))) })}</span>}
+              {draft.channel === "sms" && <span>{t("campaigns.editor.smsParts", { n: fmt.number(smsParts(render(body, sampleFirst, lang, clinicName))) })}</span>}
             </div>
           </Card>
 
@@ -361,7 +363,7 @@ function CampaignEditor({ initial }: { initial: CampaignItem | null }) {
 
         {/* Preview */}
         <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
-          <MessagePreview channel={draft.channel} lang={lang} body={render(body, sampleFirst, lang)} subject={draft.subject ? render(draft.subject[lang], sampleFirst, lang) : undefined} name={sampleFirst} />
+          <MessagePreview channel={draft.channel} lang={lang} body={render(body, sampleFirst, lang, clinicName)} subject={draft.subject ? render(draft.subject[lang], sampleFirst, lang, clinicName) : undefined} name={sampleFirst} />
           <p className="flex items-start gap-2 text-[12px] text-muted-foreground">
             <Info className="mt-0.5 size-3.5 shrink-0" /> {t("campaigns.simulated")}
           </p>
@@ -429,6 +431,7 @@ const FILTERS: (RecipientStatus | "all")[] = ["all", "booked", "replied", "read"
 
 function CampaignResults({ c }: { c: CampaignItem }) {
   const { t, l, fmt, locale } = useI18n();
+  const clinicName = useClinicName();
   const duplicate = useDuplicate();
   const [filter, setFilter] = React.useState<RecipientStatus | "all">("all");
   const [page, setPage] = React.useState(1);
@@ -532,7 +535,7 @@ function CampaignResults({ c }: { c: CampaignItem }) {
             </>
           )}
         </Card>
-        <MessagePreview channel={c.channel} lang={previewLang} body={render(c.message[previewLang], previewLang === "ar" ? "أحمد" : "Ahmed", previewLang)} subject={c.subject ? render(c.subject[previewLang], "", previewLang) : undefined} name={previewLang === "ar" ? "أحمد" : "Ahmed"} />
+        <MessagePreview channel={c.channel} lang={previewLang} body={render(c.message[previewLang], previewLang === "ar" ? "أحمد" : "Ahmed", previewLang, clinicName)} subject={c.subject ? render(c.subject[previewLang], "", previewLang, clinicName) : undefined} name={previewLang === "ar" ? "أحمد" : "Ahmed"} />
       </div>
     </div>
   );

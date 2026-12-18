@@ -531,7 +531,6 @@ function ListView({ items, onOpen }: { items: AppointmentItem[]; onOpen: (a: App
   React.useEffect(() => setPage(1), [items.length]);
   if (!items.length) return <EmptyState title={t("appointments.empty")} hint={t("appointments.emptyHint")} />;
   const rows = items.slice((page - 1) * LIST_PAGE, page * LIST_PAGE);
-  let lastDay = "";
   return (
     <>
       <Table>
@@ -547,11 +546,10 @@ function ListView({ items, onOpen }: { items: AppointmentItem[]; onOpen: (a: App
           </tr>
         </thead>
         <tbody>
-          {rows.map((a) => {
+          {rows.map((a, i) => {
             const d = new Date(a.startAt);
             const dayKey = d.toDateString();
-            const header = dayKey !== lastDay;
-            lastDay = dayKey;
+            const header = i === 0 || new Date(rows[i - 1].startAt).toDateString() !== dayKey;
             return (
               <React.Fragment key={a.id}>
                 {header && (

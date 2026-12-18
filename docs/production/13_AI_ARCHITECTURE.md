@@ -1,5 +1,7 @@
 # 13 — AI Architecture
 
+> **Deployment model (2026-12-18):** MedMind AI is sold as a **dedicated deployment per customer** (clinic or clinic group), not SaaS. See docs 24–27. The AI provider is chosen **per deployment** (`MEDMIND_AI_PROVIDER`; default `rules`, so no data leaves the server). An external provider is enabled only after that clinic approves it, with a key used for that customer only (ADR-006). Replies and templates speak with the deployment's own clinic name, branches and hours, read from its database (F2).
+
 ## Principles
 
 1. **The model never acts by itself.**
@@ -36,6 +38,8 @@ How `structured()` calls the model:
 Data sent to Anthropic: recent conversation text and clinic facts (services, hours, slot times) for the receptionist and assistant; aggregated report rows for the analyst. The clinic must accept Anthropic's commercial terms and data-processing terms, and tell patients that an assistant drafts replies (privacy notice). Turn the model off (`rules`) if that isn't acceptable.
 
 ## AI receptionist: `crm/ai/receptionist.py`
+
+Reply language follows **the latest patient message** (`message_language`: Arabic letters → Arabic, Latin letters → English, otherwise the conversation's language), so an Arabic message on an English-started conversation, including an emergency, gets an Arabic reply.
 
 ```
 inbound message ─► Job "ai_suggest" (worker) ─► suggest()

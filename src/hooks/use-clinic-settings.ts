@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as api from "@/lib/api";
+import { useDemoMode } from "@/hooks/queries";
 import { getBookingSettings, getHours, resolveSettings, setClinicSchedule, subscribeSchedule } from "@/lib/clinic-settings";
 import { CLINIC } from "@/mock-data/seeds";
 import type { LocalizedText } from "@/types";
@@ -32,8 +33,15 @@ export function useClinicSchedule() {
   return { hours, booking };
 }
 
+/** Generic wording until the owner fills Settings → Clinic profile (bootstrap_clinic sets it on install) */
+const UNNAMED: LocalizedText = { en: "our clinic", ar: "العيادة" };
+
+/** This deployment's clinic name. The demo clinic's name is used only by the in-browser demo (mock mode). */
 export function useClinicName(): LocalizedText {
   const { resolved } = useClinicSettings();
+  const demo = useDemoMode();
   const n = resolved.profile?.name;
-  return n && (n.en || n.ar) ? { en: n.en || n.ar, ar: n.ar || n.en } : CLINIC.name;
+  if (n && (n.en || n.ar)) return { en: n.en || n.ar, ar: n.ar || n.en };
+  // The demo clinic's name only where the deployment is a demo (never in a customer deployment)
+  return api.API_MODE === "mock" || demo ? CLINIC.name : UNNAMED;
 }
