@@ -1,13 +1,13 @@
 # MedMind AI — Django API + worker image.
 #   docker build -t medmind-backend ./backend
 # One image, three roles (see docker-entrypoint.sh): web | worker | migrate | <any manage.py command>
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 COPY requirements.txt requirements-prod.txt ./
 RUN python -m venv /venv && /venv/bin/pip install -r requirements-prod.txt
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 ENV PATH="/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
