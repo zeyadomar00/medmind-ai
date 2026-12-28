@@ -4,6 +4,24 @@ Bilingual (Arabic RTL / English) clinic management and patient-communication sof
 
 **Not SaaS.** Every customer (one clinic or a clinic group) gets its **own dedicated deployment**: its own app, PostgreSQL database, file storage, credentials, backups and channel accounts. Branches live inside one customer's deployment, with branch-level permissions. See [docs/production/24_DEPLOYMENT_MODEL.md](docs/production/24_DEPLOYMENT_MODEL.md).
 
+![MedMind dashboard](docs/images/01-dashboard.png)
+
+## Screenshots
+
+All screenshots use the built-in demo clinic (generated sample data, no real patients).
+
+| | |
+| --- | --- |
+| **Unified Inbox** — AI draft waiting for staff approval<br>![Inbox](docs/images/02-inbox.png) | **Patient profile** — AI summary, visits, marketing opt-out<br>![Patient profile](docs/images/06-patient-profile.png) |
+| **Leads**<br>![Leads](docs/images/03-leads.png) | **Pipeline**<br>![Pipeline](docs/images/04-pipeline.png) |
+| **Patients**<br>![Patients](docs/images/05-patients.png) | **Appointments**<br>![Appointments](docs/images/07-appointments.png) |
+| **Tasks**<br>![Tasks](docs/images/08-tasks.png) | **Automations**<br>![Automations](docs/images/09-automations.png) |
+| **Campaigns**<br>![Campaigns](docs/images/10-campaigns.png) | **Analytics**<br>![Analytics](docs/images/11-analytics.png) |
+| **AI Business Analyst**<br>![AI Business Analyst](docs/images/12-ai-analyst.png) | **AI Receptionist**<br>![AI Receptionist](docs/images/13-ai-receptionist.png) |
+| **Team**<br>![Team](docs/images/14-team.png) | **Settings**<br>![Settings](docs/images/15-settings.png) |
+| **Sign in**<br>![Sign in](docs/images/00-login.png) | **Arabic (RTL) dashboard**<br>![Arabic dashboard](docs/images/16-dashboard-ar.png) |
+| **Arabic inbox**<br>![Arabic inbox](docs/images/17-inbox-ar.png) | **Arabic patients**<br>![Arabic patients](docs/images/18-patients-ar.png) |
+
 ## Modules
 
 | Area | What it does |
